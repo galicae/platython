@@ -1,0 +1,61 @@
+---
+title: "Testing Harmony for single-cell integration (clustered objects)."
+author: "Nikolaos Papadopoulos"
+date: "`r doc_date()`"
+output: 
+    BiocStyle::html_document:
+        toc: true
+        toc_float: false
+        highlight: tango
+        code_folding: show
+    BiocStyle::pdf_document:
+        toc: true
+        highlight: tango
+---
+
+
+```{r}
+library(Seurat)
+library(harmony)
+library(ggplot2)
+```
+
+First read the different Seurat objects and delete the list to save some space.
+
+```{r}
+six <- readRDS("/g/arendt/Phil/Platynereis_dumerilii/34_LIbrary_Merging_Factory_ft_Sept2020_revolutions/outs/seurat_objects_precautionarysaves/LocalComputer_computed_objects/manually_saved_object_allsept2020_SCTonly_snnFailed.rds")
+```
+
+This dataset already contains everything and has been normalised, so I can calculate Harmony immediately.
+
+```{r}
+six <- RunHarmony(six, group.by.vars = "sampleID", assay.use = "SCT")
+```
+
+Calculate Harmony UMAP:
+
+```{r}
+six@reductions$umap_pca <- six@reductions$umap
+six <- RunUMAP(six, reduction = "harmony", dims = 1:20)
+```
+
+Plot results:
+
+```{r}
+DimPlot(six, reduction = "umap_pca") + ggtitle("PCA+UMAP")
+```
+
+
+```{r}
+DimPlot(six, reduction = "umap") + ggtitle("Harmony+UMAP")
+```
+Test this with a couple of photoreceptor genes
+
+```{r}
+FeaturePlot(six, c("DN216275-c3-g2 OPN4", "DN220219-c0-g1 FOPNL", "DN213002-c0-g1 OPN5", "DN229588-c1-g1 OPN5", "DN220613-c1-g2 OPN4", "DN197517-c1-g3 OPN4"))
+```
+
+
+
+
+

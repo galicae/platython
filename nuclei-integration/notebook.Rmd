@@ -1,0 +1,446 @@
+---
+title: "Testing SCT+liger for single-nuclei integration."
+author: "Nikolaos Papadopoulos"
+date: "`r doc_date()`"
+output: 
+    BiocStyle::html_document:
+        toc: true
+        toc_float: false
+        highlight: tango
+        code_folding: show
+    BiocStyle::pdf_document:
+        toc: true
+        highlight: tango
+---
+
+# Introduction
+
+I am using some new code worked up by Jake and Phil (deposited in Phil/Platynereis/32), which does some data cleaning steps that are very sensible improvements over what we have done in the past, and includes Leiden library clustering. 
+
+SN001 (15k nuclei input)
+SN002 (40k nuclei input)
+SN003 (15k nuclei input)
+SN004 (40k nuclei input)
+
+This is just for the nuclei datasets.
+
+Everytime I run this, I guess I can make a new subfolder in outs?
+
+List the libraries to merge in this run, then set up the file structure for saving everything:
+
+```{r}
+setwd("/g/arendt/npapadop/repos/pdum_analysis/nuclei-integration/")
+# Name the libraries; this is where you manually point the script
+names_of_directories <- c("SN001",
+                          "SN002",
+                          "SN003",
+                          "SN004")
+
+# Did the GTF file have named genes we have to remove?
+rename_necessary <- TRUE
+
+# Create a subfolder system for the current run.
+## File this by date so we can just make new runs without saving over anything
+todays_date <- Sys.Date()
+
+## Name of this "run" of the script: first to last of the list of libraries
+script_run_name <- paste(names_of_directories[1], "to", tail(names_of_directories, 1), sep = "_")
+
+## Create the main subfolder for all the outs of this run
+path_to_mainsubfolder <- paste("./outs", todays_date, sep = "/", script_run_name)
+dir.create(path = path_to_mainsubfolder, recursive = T)
+
+## Create the various subsubfolders that hold the QC plots, etc., for this run
+list_of_subfolders <- c("initial_marker_tables",
+                        "QC_post-clustering",
+                        "QC_pre-clustering", 
+                        "sample_composition_metrics",
+                        "seurat_objects_precautionarysaves",
+                        "adhoc_plots",
+                        "prospr_plots")
+
+for (file in list_of_subfolders){
+  folder_to_make <- paste(path_to_mainsubfolder, file, sep = "/")
+  dir.create(folder_to_make)
+}
+
+```
+
+Okay let's try and get this running. We want to figure out what SCT normalisation does exactly, and if we need LIGER intergation or not.
+
+# Load libraries and set options
+```{r load libraries, warning=FALSE, message=FALSE, results="hide"}
+
+suppressPackageStartupMessages({
+library(Seurat)
+library(tidyverse)
+library(future)
+library(sctransform)
+library(RColorBrewer)
+library(DropletUtils)
+library(Matrix)
+library(stringr)
+library(devtools)
+library(liger)
+})
+```
+
+```{r setup parallelization}
+plan("multiprocess", workers = 8)
+options(future.globals.maxSize= 4000*1024^2)
+```
+
+Read in Jake's custom functions, read in the Platy Team's functions:
+
+```{r}
+library(platylities)
+```
+
+Read in annotation files:
+
+```{r read annotation files, warning = F, message = F, eval = F}
+# Load Rencken top expressed gene annotation file
+top_expressed_rencken_genes <- read_delim("/g/arendt/Phil/Platynereis_dumerilii/35_Nuclear_Datasets_Merging_Factory/reference_files/top_expressed_genes_merged.txt", delim = "\t")
+
+# Clean up
+rencken_genes <- top_expressed_rencken_genes %>%
+  select(gene_id = features, BLAST_result_details)
+
+# pull out mtdna genes
+rencken_genes_mito <- rencken_genes[str_detect(string = rencken_genes$BLAST_result_details, pattern = "mito"),] %>% 
+  pull(gene_id) %>%
+  unique()
+
+# pull out rrna genes
+rencken_genes_RNA_hits <- rencken_genes[str_detect(string = rencken_genes$BLAST_result_details, pattern = "RNA"),]
+# manual cleanup of rrna genes
+badones <- c(1, 19)
+good_ones <- c(1:26)[-badones]
+rencken_genes_RNA <- rencken_genes_RNA_hits[good_ones,] %>% 
+  pull(gene_id) %>%
+  unique()
+
+rm(badones)
+rm(good_ones)
+
+#pull in lists of additional mtdna
+k1m_blast_mtdna <- read_tsv(file = "/g/arendt/Phil/Platynereis_dumerilii/35_Nuclear_Datasets_Merging_Factory/reference_files/platy_mtdna-mapping_K1Mtranscripts.csv")
+bonus_mtdna <- read_tsv(file = "/g/arendt/Phil/Platynereis_dumerilii/35_Nuclear_Datasets_Merging_Factory/reference_files/mmseqs2-discovered_bonus_mtDNAs.txt")
+
+#merge mtdna list and create final gene lists
+platy_final_mtdna <- unique(c(rencken_genes_mito, 
+                              gsub("TRINITY_", "", k1m_blast_mtdna$Name), 
+                              gsub("-", "_", bonus_mtdna$gene)))
+
+platy_final_rrna <- rencken_genes_RNA
+
+```
+
+Read in the LUT for renaming genes:
+
+LUT for renaming
+```{r}
+twoLUT_slim <- read_delim("/g/arendt/Phil/Platynereis_dumerilii/24_Shallow_QC_on_39k_clustered_obj_6dpf/outs/twolut_slim.txt", delim = "\t")
+head(twoLUT_slim)
+```
+
+# Pulling datasets we care for
+
+## Load data and initial processing
+Load data and create Seurat objects:
+```{r load data and create Seurat objects, warning = F, message = F, eval = F}
+# List of the directories we want
+## Name the libraries
+names_of_directories <- names_of_directories # this was specified above, but when I wrote the script I specified it here first. 
+
+## Initialize a list
+directories <- list()
+
+## Populate that list
+for (i in 1:length(names_of_directories)){
+  directory_path <- paste0("/g/arendt/Phil/cellranger/cellranger_count/outs/", names_of_directories[i], "/outs/filtered_feature_bc_matrix")
+  directories[i] <- directory_path
+}
+
+# For each directory, create a sparse matrix in a list of matrices
+## Initialize list
+list_of_matrices <- list()
+
+## Populate the list
+for (i in 1:length(directories)){
+  list_of_matrices[i] <- Read10X(data.dir = directories[[i]])
+}
+
+# If the GTF file had names in it, strip those away from the gene names before "cooking" them into the Seurat object!
+## Function to fix 
+gtf_name_stripper <- function(matrix)
+{
+  rownames <- rownames(matrix)
+  rownames.df <- data.frame("genes" = rownames) %>% separate(genes, into = c("good_half", "rest"), " ")
+  good_names <- rownames.df$good_half
+  return(good_names)
+}
+
+# If we decided that the rename was necessary (see the first code chunk), then this will run
+if (rename_necessary){
+  for (matrix in list_of_matrices){
+    rownames(matrix) <- gtf_name_stripper(matrix)
+  }
+}
+
+
+# Create a list of seurat objects from that list of sparse matrices
+## Initialize the list
+list_of_seurat_objs <- list()
+
+## Populate the list
+for (i in 1:length(directories)){
+  list_of_seurat_objs[i] <- CreateSeuratObject(counts = list_of_matrices[[i]], project = names_of_directories[i], min.cells = 3, min.features = 0)
+}
+
+names(list_of_seurat_objs) <- names_of_directories
+
+# Finally, merge the datasets into a single Seurat object
+
+## Nuclei
+the_first_object <- list_of_seurat_objs[[1]]
+the_rest_of_the_objects <- c()
+for (i in 2:length(list_of_seurat_objs)){
+  the_rest_of_the_objects <- c(the_rest_of_the_objects, list_of_seurat_objs[[i]])
+}
+
+nuclei <- merge(x = the_first_object,
+                y = the_rest_of_the_objects,
+                add.cell.ids = c(names_of_directories),
+                project = "nuclei")
+
+# Create a list of seurat objects to work over easier in the next steps
+list_of_working_objects <- list(nuclei)
+
+# Clean up leftover bits
+rm(directories)
+rm(list_of_matrices)
+rm(list_of_seurat_objs)
+rm(the_first_object)
+rm(the_rest_of_the_objects)
+```
+
+Investigate how sample ID proportions change with nCount:
+
+```{r}
+dat <- data.frame(logcounts=log(nuclei$nCount_RNA),
+                  loggenes=log(nuclei$nFeature_RNA),
+                  batch=nuclei$orig.ident)
+ggplot(dat, aes(x=logcounts, fill=batch)) + geom_histogram(position="fill")
+ggplot(dat, aes(x=logcounts, fill=batch)) + geom_histogram(position="stack")
+ggplot(dat, aes(x=logcounts, fill=batch)) + geom_density(position="identity", alpha=0.4)
+```
+
+```{r}
+ggplot(dat, aes(x=loggenes, fill=batch)) + geom_histogram(position="fill")
+ggplot(dat, aes(x=loggenes, fill=batch)) + geom_histogram(position="stack")
+ggplot(dat, aes(x=loggenes, fill=batch)) + geom_density(position="identity", alpha=0.4)
+```
+
+
+Add metadata to combined object
+```{r add metadata to combined object, eval = F}
+for (i in 1:length(list_of_working_objects)){
+  
+  # Identify percent non-mtdna and non-rrna in each cell and add to metadata
+  ## Find which mtDNA reads and rRNA reads we know about, which are in this dataset
+  mts_in_object <- platy_final_mtdna[which(gsub("_", "-", platy_final_mtdna) %in% rownames(list_of_working_objects[[i]]))]
+  rrnas_in_object <- platy_final_rrna[which(gsub("_", "-", platy_final_rrna) %in% rownames(list_of_working_objects[[i]]))]
+  
+  ## Create metadata reporting what percent of a cell's transcriptome is made up of these genes
+  list_of_working_objects[[i]][["percent.mtdna"]] <- PercentageFeatureSet(list_of_working_objects[[i]], 
+                                    features = gsub("_", "-", mts_in_object))
+  list_of_working_objects[[i]][["percent.rrna"]] <- PercentageFeatureSet(list_of_working_objects[[i]], 
+                                    features = gsub("_", "-", rrnas_in_object))
+  
+  #Identify percent non-mtdna and non-rrna in each cell and add to metadata
+  ## Find all the genes where are NOT mtDNA or rRNA-mappers
+  goodgenes_in_object <- rownames(list_of_working_objects[[i]])[which(!(rownames(list_of_working_objects[[i]]) %in% gsub("_", "-", mts_in_object) | rownames(list_of_working_objects[[i]]) %in% gsub("_", "-", rrnas_in_object)))]
+
+  ## Create metadata reporting what percent of a cell's transcriptome is made up of these genes
+  list_of_working_objects[[i]][["percent.goodgenes"]] <- PercentageFeatureSet(list_of_working_objects[[i]], 
+                                    features = gsub("_", "-", goodgenes_in_object))
+  
+  # add sampleID as metadata
+  ## This is already encoded as orig.ident in the metadata, but Jake's code may invoke this later so let's just double-stash
+  list_of_working_objects[[i]] <- AddMetaData(list_of_working_objects[[i]], metadata = list_of_working_objects[[i]]$orig.ident, col.name = "sampleID")
+}
+```
+
+## Initial Quality Control (pre-clustering)
+
+Vln plots of QC metadata by sample:
+```{r qc plots, warning = F, message = F, eval = F}
+for (i in 1:length(list_of_working_objects)){
+  save_directory <- paste0(path_to_mainsubfolder, "/QC_pre-clustering/")
+  base_file_name <- paste0(save_directory, list_of_working_objects[[i]]@project.name)
+  
+  Idents(list_of_working_objects[[i]]) <- "sampleID"
+  
+  v1 <- VlnPlot(list_of_working_objects[[i]], features = "nCount_RNA", pt.size = 0, y.max = 5000)
+
+  v2 <- VlnPlot(list_of_working_objects[[i]], features = "nFeature_RNA", pt.size = 0, y.max = 1000)
+
+  v3 <- VlnPlot(list_of_working_objects[[i]], features = "percent.mtdna", pt.size = 0, y.max = 50)
+
+  v4 <- VlnPlot(list_of_working_objects[[i]], features = "percent.rrna", pt.size = 0, y.max = 50)
+
+  v5 <- VlnPlot(list_of_working_objects[[i]], features = "percent.goodgenes", pt.size = 0, y.max = 90)
+  
+  cowplot::ggsave2(filename = paste0(base_file_name, "_UMIs.pdf"), plot = v1, units = "in", height = 8, width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "_genes.pdf"), plot = v2, units = "in", height = 8, width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "_percent_mtDNA.pdf"), plot = v3, units = "in", height = 8, width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "_percent_rRNA.pdf"), plot = v4, units = "in", height = 8, width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "_percent_goodgenes.pdf"), plot = v5, units = "in", height = 8, width = 10)
+  
+  rm(v1, v2, v3, v4, v5)
+}
+```
+
+Scatter plots comparing different QC metadata by sample:
+```{r scatter plots comparing different QC metadata by sample, message = F, warning = F, eval = F}
+
+for (i in 1:length(list_of_working_objects)){
+  save_directory <- paste0(path_to_mainsubfolder, "/QC_pre-clustering/")
+  base_file_name <- paste0(save_directory, list_of_working_objects[[i]]@project.name)
+  
+  Idents(list_of_working_objects[[i]]) <- "sampleID"
+  
+  fs1 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "nCount_RNA", feature2 = "nFeature_RNA") +
+  coord_cartesian(xlim =c(0, 10000), ylim = c(0, 5000))
+
+  fs2 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "percent.mtdna", feature2 = "nFeature_RNA") +
+  coord_cartesian(xlim =c(0, 100), ylim = c(0, 5000))
+
+  fs3 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "percent.rrna", feature2 = "nFeature_RNA") +
+  coord_cartesian(xlim =c(0, 100), ylim = c(0, 5000))
+
+  fs4 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "percent.goodgenes", feature2 = "nFeature_RNA") +
+  coord_cartesian(xlim =c(0, 100), ylim = c(0, 5000))
+  
+  cowplot::ggsave2(filename = paste0(base_file_name, "scatterplot_allsamples_UMIs_vs_genes.pdf"),
+                   plot = fs1,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name,"scatterplot_allsamples_mtDNA_vs_genes.pdf"),
+                   plot = fs2,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "scatterplot_allsamples_rRNA_vs_genes.pdf"),
+                   plot = fs3,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name, "scatterplot_allsamples_goodgenes_vs_genes.pdf"),
+                   plot = fs4,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+}
+
+rm(fs1, fs2, fs3, fs4)
+```
+
+Relook at ncount vs nfeature but coloured by high (>75% good genes), mid (50-75% good genes), and low (0-50% good genes)
+```{r assign goodgenes quality, warning = F, message = F, eval = F}
+
+for (i in 1:length(list_of_working_objects)){
+  
+  # A function to assess quality for each percentage of something; this will bin values into 7 categories
+  assign_quality <- function(percent){
+  if (percent >= 75){
+    return("75andUP")
+  } else if (percent >= 50 & percent < 75){
+    return("50to75")
+  } else if (percent >= 40 & percent < 50){
+    return("40to50")
+  } else if (percent >= 30 & percent < 40){
+    return("30to40")
+  } else if (percent >= 20 & percent < 30){
+    return("20to30")
+  } else if (percent >= 10 & percent < 20){
+    return("10to20")
+  } else {
+    return("under10")
+  }
+  }
+  
+  goodgenes_quality2 <- sapply(list_of_working_objects[[i]]@meta.data$percent.goodgenes, FUN = assign_quality)
+  
+  names(goodgenes_quality2) <- colnames(list_of_working_objects[[i]])
+  
+  list_of_working_objects[[i]][["goodgenes_quality"]] <- ordered(goodgenes_quality2,
+                                                                 levels = c("75andUP",
+                                                                            "50to75",
+                                                                            "40to50",
+                                                                            "30to40",
+                                                                            "20to30",
+                                                                            "10to20",
+                                                                            "under10"))
+  print(table(list_of_working_objects[[i]]@meta.data$goodgenes_quality))
+}
+
+```
+
+Plot ncounts vs nfeatures coloured by high, med, low percent good genes
+```{r plot ncounts vs nfeatures coloured by goodgenes, warning = F, message = F, eval = F}
+cbPalette <- c("#000000", "#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00", "#CC79A7")
+
+for (i in 1:length(list_of_working_objects)){
+  save_directory <- paste0(path_to_mainsubfolder, "/QC_pre-clustering/")
+  base_file_name <- paste0(save_directory, list_of_working_objects[[i]]@project.name)
+  
+  Idents(list_of_working_objects[[i]]) <- "sampleID"
+  
+  fs5 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "nCount_RNA", feature2 = "nFeature_RNA", 
+                      group.by = "goodgenes_quality", cols = cbPalette[2:8]) +
+  coord_cartesian(xlim =c(0, 10000), ylim = c(0, 5000))
+
+  fs6 <- FeatureScatter(list_of_working_objects[[i]], feature1 = "nCount_RNA", feature2 = "nFeature_RNA", 
+                      group.by = "goodgenes_quality", cols = cbPalette[2:8]) +
+  coord_cartesian(xlim =c(0, 7500), ylim = c(0, 2000))
+
+  
+  
+  cowplot::ggsave2(filename = paste0(base_file_name, "scatterplot_allsamples_UMIs_vs_genes_by_goodgenes.pdf"),
+                   plot = fs5,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+  cowplot::ggsave2(filename = paste0(base_file_name,"scatterplot_allsamples_UMIs_vs_genes_by_goodgenes2.pdf"),
+                   plot = fs6,
+                   units = "in",
+                   height = 8,
+                   width = 10)
+}
+
+```
+
+Ok, let's subset each object to include only goodgenes (ie., no mtDNA nor rRNA genes)
+
+```{r}
+tidied_objects <- list()
+
+for (i in 1:length(list_of_working_objects)){
+  goodgenes_in_object <- rownames(list_of_working_objects[[i]])[which(!(rownames(list_of_working_objects[[i]]) %in% gsub("_", "-", mts_in_object) | rownames(list_of_working_objects[[i]]) %in% gsub("_", "-", rrnas_in_object)))]
+  
+  # Clean out bad genes
+  object_filtered_of_badgenes <- subset(list_of_working_objects[[i]], features = goodgenes_in_object)
+  
+  # clean out bad cells
+  object_filtered <- subset(object_filtered_of_badgenes, subset = percent.mtdna < 25)
+ 
+  tidied_objects[i] <- object_filtered
+}
+```
+
+```{r}
+tidied_objects <- list(readRDS("./outs/2020-10-11/SN001_to_SN004/seurat_objects_precautionarysaves/list_of_seuratobjects_tidied_objects.rds"))
+```

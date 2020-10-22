@@ -1,0 +1,81 @@
+---
+title: "Testing Harmony for single-cell integration."
+author: "Nikolaos Papadopoulos"
+date: "`r doc_date()`"
+output: 
+    BiocStyle::html_document:
+        toc: true
+        toc_float: false
+        highlight: tango
+        code_folding: show
+    BiocStyle::pdf_document:
+        toc: true
+        highlight: tango
+---
+
+
+```{r}
+library(Seurat)
+library(harmony)
+library(ggplot2)
+```
+
+First read the different Seurat objects and delete the list to save some space.
+
+```{r}
+slist <- readRDS("/g/arendt/Phil/Platynereis_dumerilii/34_LIbrary_Merging_Factory_ft_Sept2020_revolutions/outs/seurat_objects_precautionarysaves/list_of_seuratobjects_tidied_objects.rds")
+six <- slist[[4]]
+
+rm(slist)
+```
+
+These datasets contain raw counts; they have not been normalised whatsoever. Here I will just do simple library size normalisation. I will also calculate variable genes so that Seurat does not complain about the PCA.
+
+```{r}
+six <- NormalizeData(six, normalization.method = "LogNormalize")
+six <- FindVariableFeatures(six, selection.method = "vst", nfeatures = 10000)
+six <- ScaleData(six, features = VariableFeatures(six))
+```
+
+Finally we can calculate the PCA:
+
+```{r}
+six <- RunPCA(six, features = VariableFeatures(six), npcs = 200)
+```
+
+```{r}
+DimPlot(six)
+```
+
+```{r}
+six <- RunHarmony(six, group.by.vars = "sampleID")
+```
+
+Calculate UMAPs
+
+```{r}
+six <- RunUMAP(six, reduction = "pca", dims = 1:40)
+six@reductions$umap_pca <- six@reductions$umap
+six <- RunUMAP(six, reduction = "harmony", dims = 1:40)
+```
+
+Plot results:
+
+```{r}
+DimPlot(six, reduction = "umap_pca") + ggtitle("PCA+UMAP")
+```
+
+
+```{r}
+DimPlot(six, reduction = "umap") + ggtitle("Harmony+UMAP")
+```
+Test this with a couple of photoreceptor genes
+
+```{r}
+FeaturePlot(six, c("DN216275-c3-g2 OPN4", "DN220219-c0-g1 FOPNL", "DN213002-c0-g1 OPN5", "DN229588-c1-g1 OPN5", "DN220613-c1-g2 OPN4", "DN197517-c1-g3 OPN4"))
+```
+
+
+
+
+
