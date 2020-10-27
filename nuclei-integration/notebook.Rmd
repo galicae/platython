@@ -1,5 +1,5 @@
 ---
-title: "Testing SCT+liger for single-nuclei integration."
+title: "Filtering and QC for 4 nuclei data."
 author: "Nikolaos Papadopoulos"
 date: "`r doc_date()`"
 output: 
@@ -81,7 +81,6 @@ library(DropletUtils)
 library(Matrix)
 library(stringr)
 library(devtools)
-library(liger)
 })
 ```
 
@@ -436,11 +435,13 @@ for (i in 1:length(list_of_working_objects)){
   
   # clean out bad cells
   object_filtered <- subset(object_filtered_of_badgenes, subset = percent.mtdna < 25)
+  object_filtered <- subset(object_filtered, subset = percent.rrna < 5)
  
   tidied_objects[i] <- object_filtered
 }
 ```
 
 ```{r}
-tidied_objects <- list(readRDS("./outs/2020-10-11/SN001_to_SN004/seurat_objects_precautionarysaves/list_of_seuratobjects_tidied_objects.rds"))
+saveRDS(tidied_objects[[1]], "./outs/2020-10-23/SN001_to_SN004/seurat_objects_precautionarysaves/qc_4nuclei.RDS")
 ```
+

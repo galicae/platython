@@ -1,0 +1,81 @@
+---
+title: "Dimensionality reduction and LIGER for single-nuclei integration."
+author: "Nikolaos Papadopoulos"
+date: "`r doc_date()`"
+output: 
+    BiocStyle::html_document:
+        toc: true
+        toc_float: false
+        highlight: tango
+        code_folding: show
+    BiocStyle::pdf_document:
+        toc: true
+        highlight: tango
+---
+
+
+```{r}
+library(Seurat)
+library(SeuratWrappers)
+library(liger)
+library(ggplot2)
+```
+
+First read the different Seurat objects and delete the list to save some space.
+
+```{r}
+setwd("/g/arendt/npapadop/repos/pdum_analysis/nuclei-integration/")
+nuclei <- readRDS("./outs/2020-10-23/SN001_to_SN004/seurat_objects_precautionarysaves/sct_4nuclei.RDS")
+
+```
+
+
+```{r}
+DimPlot(nuclei, reduction="umap")
+```
+
+Normalise and run PCA, UMAP
+
+```{r}
+# Set the default assay, in case it has wandered
+DefaultAssay(nuclei) <- "RNA"
+
+# Run SCTransform to normalize the data, then do the rest of the standard Seurat workflow
+nuclei <- SCTransform(nuclei, conserve.memory = T)
+object <- RunPCA(object, verbose = T, assay = "SCT", npcs = 200)
+object <- RunUMAP(object, assay = "SCT", dims = 1:200, min.dist = 0.1, metric = "cosine", verbose = T)
+object <- FindNeighbors(object, dims = 1:200, k.param = 20, verbose = T)
+object <- FindClusters(object, resolution = 20, algorithm = 4, verbose = T, method = "igraph")
+
+# Save out the new identities, make sure they are active
+object[["goodgenes_sct_leiden_res20"]] <- Idents(object)
+Idents(object) <- "goodgenes_sct_leiden_res20"
+```
+
+
+
+Now run the full pipeline from LIGER without using the SCT-transformed values?
+
+```{r}
+nuclei <- NormalizeData(nuclei, assay = "RNA")
+nuclei <- FindVariableFeatures(nuclei, assay = "RNA")
+nuclei <- ScaleData(nuclei, split.by = "sampleID", do.center = FALSE, assay = "RNA")
+nuclei <- RunOptimizeALS(nuclei, k = 20, lambda = 5, split.by = "sampleID", assay = "RNA")
+nuclei <- RunQuantileNorm(nuclei, split.by = "sampleID")
+
+nuclei <- RunUMAP(nuclei, dims = 1:ncol(nuclei[["iNMF"]]), reduction = "iNMF")
+DimPlot(nuclei, group.by = "sampleID", reduction = "umap")
+```
+
+```{r}
+FeaturePlot(nuclei, c("DN216275-c3-g2 OPN4", "DN220219-c0-g1 FOPNL", "DN213002-c0-g1 OPN5", "DN229588-c1-g1 OPN5", "DN220613-c1-g2 OPN4", "DN197517-c1-g3 OPN4"), reduction = "umap", order = TRUE)
+```
+
+```{r}
+FeaturePlot(nuclei, "nCount_RNA", reduction = "umap", order=TRUE, cols = c("yellow", "black"))
+```
+
+
+
+
+

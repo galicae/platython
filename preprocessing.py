@@ -72,10 +72,10 @@ def add_percent_good_genes(adata):
     adata.obs["good_genes"] = 1 - (perc_ribo + perc_mito)
 
 
-def get_tidy_object(adata, mito_cutoff=0.25):
+def get_tidy_object(adata, mito_cutoff=0.25, ribo_cutoff=0.0):
     """
     Subset objects to only include cells with low mitochondrial content and genes that are not
     mitochondrial or ribosomal.
     """
-    good_cells = adata.obs["mtdna"] < mito_cutoff
+    good_cells = (adata.obs["mtdna"] < mito_cutoff) & (adata.obs["rrna"] < ribo_cutoff)
     return adata[good_cells][:, adata.var["good_genes"]]
