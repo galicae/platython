@@ -69,7 +69,7 @@ def add_percent_good_genes(adata):
     # now use the %ribo and %mito to calculate %good gene for each cell
     perc_ribo = 1 - adata.obs["rrna"]
     perc_mito = 1 - adata.obs["mtdna"]
-    adata.obs["good_genes"] = 1 - (perc_ribo + perc_mito)
+    adata.obs["good_genes"] = (perc_ribo + perc_mito) - 1
 
 
 def get_tidy_object(adata, mito_cutoff=0.25, ribo_cutoff=0.0):
@@ -79,3 +79,13 @@ def get_tidy_object(adata, mito_cutoff=0.25, ribo_cutoff=0.0):
     """
     good_cells = (adata.obs["mtdna"] < mito_cutoff) & (adata.obs["rrna"] < ribo_cutoff)
     return adata[good_cells][:, adata.var["good_genes"]]
+
+
+def add_count_stats(adata):
+    """
+    Count total UMIs and total genes expressed in a cell.
+    """
+    adata.obs["nCount_RNA"] = np.asarray(np.sum(adata.X, axis=1))[:, 0]
+    adata.obs["nFeature_RNA"] = np.asarray(np.sum(adata.X > 0, axis=1))[:, 0]
+    
+    
