@@ -1,7 +1,26 @@
+import sys
+
 import matplotlib.pyplot as plt
+from matplotlib import colors
+import matplotlib.cm as cm
+from matplotlib.patches import Patch
+from matplotlib.lines import Line2D
+from matplotlib.colors import Normalize, LinearSegmentedColormap
+from mpl_toolkits.axes_grid1 import make_axes_locatable
+
 import seaborn as sns
 import pandas as pd
+from pandas.api.types import is_categorical_dtype
+
 import numpy as np
+
+import scanpy as sc
+from scanpy.plotting._tools import *
+from typing import Tuple
+from functools import partial
+
+from descartes import PolygonPatch
+import alphashape
 
 def diagnostics_hists(obj_list, obj_names):
     fig, ax = plt.subplots(ncols=2, nrows=2)
@@ -57,3 +76,174 @@ def named_genes_clust(adata, cluster, LUT, top=500):
     no_mmseqs2 = LUT.loc[top_genes].name_emapper.str.contains("no_name")
     keep = (~no_emapper & ~no_mmseqs2)
     return LUT.loc[top_genes][keep]
+
+
+def _color_vector(
+    adata, values_key: str, values, palette, na_color="lightgray"
+) -> Tuple[np.ndarray, bool]:
+    """
+    (From ScanPy)
+    
+    Map array of values to array of hex (plus alpha) codes.
+    For categorical data, the return value is list of colors taken
+    from the category palette or from the given `palette` value.
+    For continuous values, the input array is returned (may change in future).
+    """
+    ###
+    # when plotting, the color of the dots is determined for each plot
+    # the data is either categorical or continuous and the data could be in
+    # 'obs' or in 'var'
+    to_hex = partial(colors.to_hex, keep_alpha=True)
+    if values_key is None:
+        return np.broadcast_to(to_hex(na_color), adata.n_obs), False
+    if not is_categorical_dtype(values):
+        return values, False
+    else:  # is_categorical_dtype(values)
+        color_map = _get_palette(adata, values_key, palette=palette)
+        color_vector = values.map(color_map).map(to_hex)
+
+        # Set color to 'missing color' for all missing values
+        if color_vector.isna().any():
+            color_vector = color_vector.add_categories([to_hex(na_color)])
+            color_vector = color_vector.fillna(to_hex(na_color))
+        return color_vector, True
+    
+    
+def _get_color_source_vector(
+    adata, value_to_plot, use_raw=False, gene_symbols=None, layer=None, groups=None
+):
+    """
+    (From ScanPy)
+    
+    Get array from adata that colors will be based on.
+    """
+    if value_to_plot is None:
+        # Points will be plotted with `na_color`. Ideally this would work
+        # with the "bad color" in a color map but that throws a warning. Instead
+        # _color_vector handles this.
+        # https://github.com/matplotlib/matplotlib/issues/18294
+        return np.broadcast_to(np.nan, adata.n_obs)
+    if (
+        gene_symbols is not None
+        and value_to_plot not in adata.obs.columns
+        and value_to_plot not in adata.var_names
+    ):
+        # We should probably just make an index for this, and share it over runs
+        value_to_plot = adata.var.index[adata.var[gene_symbols] == value_to_plot][
+            0
+        ]  # TODO: Throw helpful error if this doesn't work
+    if use_raw and value_to_plot not in adata.obs.columns:
+        values = adata.raw.obs_vector(value_to_plot)
+    else:
+        values = adata.obs_vector(value_to_plot, layer=layer)
+    if groups and is_categorical_dtype(values):
+        values = values.replace(values.categories.difference(groups), np.nan)
+    return values
+
+
+def get_color(adata, value_to_plot, palette):
+    color_source_vector = _get_color_source_vector(
+        adata,
+        value_to_plot)
+
+    color_vector, categorical = _color_vector(
+        adata,
+        value_to_plot,
+        color_source_vector,
+        palette=palette
+    )
+
+    ### Order points
+    order = slice(None)
+    order = np.argsort(-color_vector, kind="stable")[::-1]
+
+    color_source_vector = color_source_vector[order]
+    color_vector = color_vector[order]
+    color_vector = color_vector / np.max(color_vector)
+#     color_vector[:, -1] = color_source_vector / np.max(color_source_vector) * 0.5
+    return color_source_vector, color_vector, order
+
+
+org_dict = {'red':  ((0.0, 1.0, 1.0),
+                   (0.5, 1.0, 1.0),
+                   (1.0, 1.0, 1.0)),
+
+         'green': ((0.0, 1.0, 1.0),
+                   (0.5, 0.8, 0.8),
+                   (1.0, 0.6, 0.6)),
+
+         'blue':  ((0.0, 1.0, 1.0),
+                   (0.5, 0.5, 0.5),
+                   (1.0, 0.0, 0.0)),
+          
+          'alpha':  ((0.0, 0.0, 0.0),
+                   (0.5, 0.25, 0.25),
+                   (1.0, 0.5, 0.5))
+        }
+
+oranges = LinearSegmentedColormap('Oranges', org_dict)
+# oranges(0.5)
+
+sky_dict = {'blue':  ((0.0, 1.0, 1.0),
+                   (0.5, 1.0, 1.0),
+                   (1.0, 1.0, 1.0)),
+
+         'green': ((0.0, 1.0, 1.0),
+                   (0.5, 0.7, 0.7),
+                   (1.0, 0.4, 0.4)),
+
+         'red':  ((0.0, 1.0, 1.0),
+                   (0.5, 0.5, 0.5),
+                   (1.0, 0.0, 0.0)),
+          
+          'alpha':  ((0.0, 0.0, 0.0),
+                   (0.5, 0.25, 0.25),
+                   (1.0, 0.5, 0.5))
+        }
+
+sky = LinearSegmentedColormap('Skyblue', sky_dict)
+# sky(0.5)
+
+
+def plot_coexpression(adata, groupby, colors, labels=None):
+    x = adata.obsm['X_umap']
+
+    fig, ax = plt.subplots(figsize=(15, 10))
+    divider = make_axes_locatable(ax)
+    ax.scatter(x[:, 0], x[:, 1], c='none', s=10)
+    ax.set_xticklabels("")
+    ax.set_yticklabels("")
+    ax.grid(False)
+    cax1 = divider.append_axes('right', size='5%', pad=0.05)
+    cax2 = divider.append_axes('left', size='5%', pad=0.05)
+
+    for cluster in adata.obs[groupby].values.categories:
+        keep = adata.obs[groupby] == cluster
+        alpha_shape = alphashape.alphashape(x[keep], 5)
+        alpha_shape = alpha_shape.buffer(0.1)
+        ax.add_patch(PolygonPatch(alpha_shape, facecolor='none', edgecolor='black', lw=1.));
+
+    geneA, colorA, orderA = get_color(adata, colors[0], sky)
+    im = ax.scatter(x[orderA, 0], x[orderA, 1], c=geneA, s=40, cmap=sky);
+    im.set_clim(np.min(geneA), np.max(geneA))
+    plt.colorbar(im, cax=cax1, orientation='vertical')
+    geneB, colorB, orderB = get_color(adata, colors[1], oranges)
+    im = ax.scatter(x[orderB, 0], x[orderB, 1], c=geneB, s=40, cmap=oranges);
+    im.set_clim(np.min(geneB), np.max(geneB))
+    plt.colorbar(im, cax=cax2, orientation='vertical')
+    cax2.yaxis.set_ticks_position('left')
+
+    geneA = geneA[np.argsort(orderA)]
+    geneB = geneB[np.argsort(orderB)]
+    coexp = (geneA > 0) & (geneB > 0)
+
+    ax.scatter(x[coexp, 0], x[coexp, 1], c='black', s=15, marker='x');
+
+    if labels is None:
+        labels = colors
+    legend_elements = [Patch(facecolor='skyblue', label=labels[0]),
+                       Patch(facecolor='orange', label=labels[1]),
+                       Line2D([0], [0], marker='X',  color='black', label='co-expression', ls='None', markerfacecolor='black', markersize=10)]
+    ax.legend(handles=legend_elements, loc='upper right')
+
+    plt.show();
