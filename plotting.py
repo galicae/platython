@@ -205,7 +205,7 @@ sky = LinearSegmentedColormap('Skyblue', sky_dict)
 # sky(0.5)
 
 
-def plot_coexpression(adata, groupby, colors, labels=None):
+def plot_coexpression(adata, groupby, colors, labels=None, legend_loc='upper right'):
     x = adata.obsm['X_umap']
 
     fig, ax = plt.subplots(figsize=(15, 10))
@@ -244,6 +244,6 @@ def plot_coexpression(adata, groupby, colors, labels=None):
     legend_elements = [Patch(facecolor='skyblue', label=labels[0]),
                        Patch(facecolor='orange', label=labels[1]),
                        Line2D([0], [0], marker='X',  color='black', label='co-expression', ls='None', markerfacecolor='black', markersize=10)]
-    ax.legend(handles=legend_elements, loc='upper right')
+    ax.legend(handles=legend_elements, loc=legend_loc)
 
     plt.show();
