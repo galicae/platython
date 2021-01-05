@@ -26,7 +26,7 @@ def diagnostics_hists(obj_list, obj_names):
     fig, ax = plt.subplots(ncols=2, nrows=2)
     fig.set_size_inches(10, 10)
     for i, obj in enumerate(obj_list):
-        ax[0, 0].hist(np.log(obj.obs["rrna"]), alpha=0.5, bins=50, label=obj_names[i], density=True)
+        ax[0, 0].hist(np.log(obj.obs["rrna"] + 0.01), alpha=0.5, bins=50, label=obj_names[i], density=True)
         ax[0, 0].set_title("Density plot of log-%rrna")
         ax[0, 0].legend();
 
