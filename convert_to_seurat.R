@@ -64,3 +64,5 @@ seurat@misc[["names"]] <- names
 name <- strsplit(input, "h5ad")[[1]][1]
 seurat_name <- paste(name, "h5Seurat", sep = "")
 SeuratDisk::SaveH5Seurat(seurat, seurat_name)
+
+saveRDS(seurat, paste(name, "RDS", sep = ""))
