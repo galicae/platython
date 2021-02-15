@@ -87,5 +87,3 @@ def add_count_stats(adata):
     """
     adata.obs["nCount_RNA"] = np.asarray(np.sum(adata.X, axis=1))[:, 0]
     adata.obs["nFeature_RNA"] = np.asarray(np.sum(adata.X > 0, axis=1))[:, 0]
-    
-    

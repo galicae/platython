@@ -15,66 +15,113 @@ from pandas.api.types import is_categorical_dtype
 import numpy as np
 
 import scanpy as sc
-from scanpy.plotting._tools import *
+from scanpy.plotting._tools import _get_palette
 from typing import Tuple
 from functools import partial
 
 from descartes import PolygonPatch
 import alphashape
 
+
 def diagnostics_hists(obj_list, obj_names):
     fig, ax = plt.subplots(ncols=2, nrows=2)
     fig.set_size_inches(10, 10)
     for i, obj in enumerate(obj_list):
-        ax[0, 0].hist(np.log(obj.obs["rrna"] + 0.01), alpha=0.5, bins=50, label=obj_names[i], density=True)
+        ax[0, 0].hist(
+            np.log(obj.obs["rrna"] + 0.01),
+            alpha=0.5,
+            bins=50,
+            label=obj_names[i],
+            density=True,
+        )
         ax[0, 0].set_title("Density plot of log-%rrna")
-        ax[0, 0].legend();
+        ax[0, 0].legend()
 
-        ax[0, 1].hist(np.log(obj.obs["mtdna"] + 0.01), alpha=0.5, bins=50, label=obj_names[i], density=True)
+        ax[0, 1].hist(
+            np.log(obj.obs["mtdna"] + 0.01),
+            alpha=0.5,
+            bins=50,
+            label=obj_names[i],
+            density=True,
+        )
         ax[0, 1].set_title("Density plot of log(x+0.01) of %mtdna")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[0, 1].legend();
+        ax[0, 1].legend()
 
-        ax[1, 0].hist(np.log(obj.obs["nCount_RNA"]), alpha=0.5, bins=50, label=obj_names[i], density=True)
+        ax[1, 0].hist(
+            np.log(obj.obs["nCount_RNA"]),
+            alpha=0.5,
+            bins=50,
+            label=obj_names[i],
+            density=True,
+        )
         ax[1, 0].set_title("Density plot of log(nCount_RNA)")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[1, 0].legend();
+        ax[1, 0].legend()
 
-        ax[1, 1].hist(np.log(obj.obs["nFeature_RNA"]), alpha=0.5, bins=50, label=obj_names[i], density=True)
+        ax[1, 1].hist(
+            np.log(obj.obs["nFeature_RNA"]),
+            alpha=0.5,
+            bins=50,
+            label=obj_names[i],
+            density=True,
+        )
         ax[1, 1].set_title("Density plot of log(nFeature_RNA)")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[1, 1].legend();
-        
-        
+        ax[1, 1].legend()
+
+
 def diagnostics_scatters(obj_list, obj_names):
     fig, ax = plt.subplots(ncols=2, nrows=2)
     fig.set_size_inches(10, 10)
     for i, obj in enumerate(obj_list):
-        sns.kdeplot(obj.obs["good_genes"], np.log(obj.obs["nFeature_RNA"]), ax=ax[0, 0], label=obj_names[i])
+        sns.kdeplot(
+            obj.obs["good_genes"],
+            np.log(obj.obs["nFeature_RNA"]),
+            ax=ax[0, 0],
+            label=obj_names[i],
+        )
         ax[0, 0].set_title("log(#genes) ~ %good genes")
-        ax[0, 0].legend();
+        ax[0, 0].legend()
 
-        sns.kdeplot(obj.obs["mtdna"], np.log(obj.obs["nFeature_RNA"]), ax=ax[0, 1], label=obj_names[i])
+        sns.kdeplot(
+            obj.obs["mtdna"],
+            np.log(obj.obs["nFeature_RNA"]),
+            ax=ax[0, 1],
+            label=obj_names[i],
+        )
         ax[0, 1].set_title("log(#genes) ~ %mtdna")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[0, 1].legend();
+        ax[0, 1].legend()
 
-        sns.kdeplot(obj.obs["rrna"], np.log(obj.obs["nFeature_RNA"]), ax=ax[1, 0], label=obj_names[i])
+        sns.kdeplot(
+            obj.obs["rrna"],
+            np.log(obj.obs["nFeature_RNA"]),
+            ax=ax[1, 0],
+            label=obj_names[i],
+        )
         ax[1, 0].set_title("log(#genes) ~ %rrna")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[1, 0].legend();
+        ax[1, 0].legend()
 
-        ax[1, 1].scatter(obj.obs["nCount_RNA"], obj.obs["nFeature_RNA"], alpha=0.5, label=obj_names[i])
+        ax[1, 1].scatter(
+            obj.obs["nCount_RNA"],
+            obj.obs["nFeature_RNA"],
+            alpha=0.5,
+            label=obj_names[i],
+        )
         ax[1, 1].set_title("#genes ~ #UMIs")
         # ax.axvline(np.log(0.1 + 0.01))
-        ax[1, 1].legend();
+        ax[1, 1].legend()
 
-        
+
 def named_genes_clust(adata, cluster, LUT, top=500):
-    top_genes = pd.DataFrame(adata.uns['rank_genes_groups']['names']).iloc[:, cluster][:top]
+    top_genes = pd.DataFrame(adata.uns["rank_genes_groups"]["names"]).iloc[:, cluster][
+        :top
+    ]
     no_emapper = LUT.loc[top_genes].name_emapper.str.contains("NA | NA")
     no_mmseqs2 = LUT.loc[top_genes].name_emapper.str.contains("no_name")
-    keep = (~no_emapper & ~no_mmseqs2)
+    keep = ~no_emapper & ~no_mmseqs2
     return LUT.loc[top_genes][keep]
 
 
@@ -107,8 +154,8 @@ def _color_vector(
             color_vector = color_vector.add_categories([to_hex(na_color)])
             color_vector = color_vector.fillna(to_hex(na_color))
         return color_vector, True
-    
-    
+
+
 def _get_color_source_vector(
     adata, value_to_plot, use_raw=False, gene_symbols=None, layer=None, groups=None
 ):
@@ -142,15 +189,10 @@ def _get_color_source_vector(
 
 
 def get_color(adata, value_to_plot, palette):
-    color_source_vector = _get_color_source_vector(
-        adata,
-        value_to_plot)
+    color_source_vector = _get_color_source_vector(adata, value_to_plot)
 
-    color_vector, categorical = _color_vector(
-        adata,
-        value_to_plot,
-        color_source_vector,
-        palette=palette
+    color_vector, _categorical = _color_vector(
+        adata, value_to_plot, color_source_vector, palette=palette
     )
 
     ### Order points
@@ -160,108 +202,104 @@ def get_color(adata, value_to_plot, palette):
     color_source_vector = color_source_vector[order]
     color_vector = color_vector[order]
     color_vector = color_vector / np.max(color_vector)
-#     color_vector[:, -1] = color_source_vector / np.max(color_source_vector) * 0.5
+    #     color_vector[:, -1] = color_source_vector / np.max(color_source_vector) * 0.5
     return color_source_vector, color_vector, order
 
 
-org_dict = {'red':  ((0.0, 1.0, 1.0),
-                   (0.5, 1.0, 1.0),
-                   (1.0, 1.0, 1.0)),
+org_dict = {
+    "red": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
+    "green": ((0.0, 1.0, 1.0), (0.5, 0.8, 0.8), (1.0, 0.6, 0.6)),
+    "blue": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
+    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
+}
 
-         'green': ((0.0, 1.0, 1.0),
-                   (0.5, 0.8, 0.8),
-                   (1.0, 0.6, 0.6)),
-
-         'blue':  ((0.0, 1.0, 1.0),
-                   (0.5, 0.5, 0.5),
-                   (1.0, 0.0, 0.0)),
-          
-          'alpha':  ((0.0, 0.0, 0.0),
-                   (0.5, 0.25, 0.25),
-                   (1.0, 0.5, 0.5))
-        }
-
-oranges = LinearSegmentedColormap('Oranges', org_dict)
+oranges = LinearSegmentedColormap("Oranges", org_dict)
 # oranges(0.5)
 
-sky_dict = {'blue':  ((0.0, 1.0, 1.0),
-                   (0.5, 1.0, 1.0),
-                   (1.0, 1.0, 1.0)),
+sky_dict = {
+    "blue": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
+    "green": ((0.0, 1.0, 1.0), (0.5, 0.7, 0.7), (1.0, 0.4, 0.4)),
+    "red": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
+    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
+}
 
-         'green': ((0.0, 1.0, 1.0),
-                   (0.5, 0.7, 0.7),
-                   (1.0, 0.4, 0.4)),
-
-         'red':  ((0.0, 1.0, 1.0),
-                   (0.5, 0.5, 0.5),
-                   (1.0, 0.0, 0.0)),
-          
-          'alpha':  ((0.0, 0.0, 0.0),
-                   (0.5, 0.25, 0.25),
-                   (1.0, 0.5, 0.5))
-        }
-
-sky = LinearSegmentedColormap('Skyblue', sky_dict)
+sky = LinearSegmentedColormap("Skyblue", sky_dict)
 # sky(0.5)
 
 
-def plot_coexpression(adata, groupby, colors, labels=None, legend_loc='upper right'):
-    x = adata.obsm['X_umap']
+def plot_coexpression(adata, groupby, colors, labels=None, legend_loc="upper right"):
+    x = adata.obsm["X_umap"]
 
-    fig, ax = plt.subplots(figsize=(15, 10))
+    _fig, ax = plt.subplots(figsize=(15, 10))
     divider = make_axes_locatable(ax)
-    ax.scatter(x[:, 0], x[:, 1], c='none', s=10)
+    ax.scatter(x[:, 0], x[:, 1], c="none", s=10)
     ax.set_xticklabels("")
     ax.set_yticklabels("")
     ax.grid(False)
-    cax1 = divider.append_axes('right', size='5%', pad=0.05)
-    cax2 = divider.append_axes('left', size='5%', pad=0.05)
+    cax1 = divider.append_axes("right", size="5%", pad=0.05)
+    cax2 = divider.append_axes("left", size="5%", pad=0.05)
 
     for cluster in adata.obs[groupby].values.categories:
         keep = adata.obs[groupby] == cluster
         alpha_shape = alphashape.alphashape(x[keep], 5)
         alpha_shape = alpha_shape.buffer(0.1)
-        ax.add_patch(PolygonPatch(alpha_shape, facecolor='none', edgecolor='black', lw=1.));
+        ax.add_patch(
+            PolygonPatch(alpha_shape, facecolor="none", edgecolor="black", lw=1.0)
+        )
 
-    geneA, colorA, orderA = get_color(adata, colors[0], sky)
-    im = ax.scatter(x[orderA, 0], x[orderA, 1], c=geneA, s=40, cmap=sky);
+    geneA, _colorA, orderA = get_color(adata, colors[0], sky)
+    im = ax.scatter(x[orderA, 0], x[orderA, 1], c=geneA, s=40, cmap=sky)
     im.set_clim(np.min(geneA), np.max(geneA))
-    plt.colorbar(im, cax=cax1, orientation='vertical')
-    geneB, colorB, orderB = get_color(adata, colors[1], oranges)
-    im = ax.scatter(x[orderB, 0], x[orderB, 1], c=geneB, s=40, cmap=oranges);
+    plt.colorbar(im, cax=cax1, orientation="vertical")
+    geneB, _colorB, orderB = get_color(adata, colors[1], oranges)
+    im = ax.scatter(x[orderB, 0], x[orderB, 1], c=geneB, s=40, cmap=oranges)
     im.set_clim(np.min(geneB), np.max(geneB))
-    plt.colorbar(im, cax=cax2, orientation='vertical')
-    cax2.yaxis.set_ticks_position('left')
+    plt.colorbar(im, cax=cax2, orientation="vertical")
+    cax2.yaxis.set_ticks_position("left")
 
     geneA = geneA[np.argsort(orderA)]
     geneB = geneB[np.argsort(orderB)]
     coexp = (geneA > 0) & (geneB > 0)
 
-    ax.scatter(x[coexp, 0], x[coexp, 1], c='black', s=15, marker='x');
+    ax.scatter(x[coexp, 0], x[coexp, 1], c="black", s=15, marker="x")
 
     if labels is None:
         labels = colors
-    legend_elements = [Patch(facecolor='skyblue', label=labels[0]),
-                       Patch(facecolor='orange', label=labels[1]),
-                       Line2D([0], [0], marker='X',  color='black', label='co-expression', ls='None', markerfacecolor='black', markersize=10)]
+    legend_elements = [
+        Patch(facecolor="skyblue", label=labels[0]),
+        Patch(facecolor="orange", label=labels[1]),
+        Line2D(
+            [0],
+            [0],
+            marker="X",
+            color="black",
+            label="co-expression",
+            ls="None",
+            markerfacecolor="black",
+            markersize=10,
+        ),
+    ]
     ax.legend(handles=legend_elements, loc=legend_loc)
 
-    plt.show();
-    
+    plt.show()
 
-def plot_cluster_composition(adata, clustering='leiden', batch='batch', figsize=(10, 5)):
+
+def plot_cluster_composition(
+    adata, clustering="leiden", batch="batch", figsize=(10, 5)
+):
     count_series = adata.obs.groupby([clustering, batch]).size()
-    new_df = count_series.to_frame(name = 'size').reset_index()
-    constitution = new_df.pivot(index=clustering, columns=batch)['size']
+    new_df = count_series.to_frame(name="size").reset_index()
+    constitution = new_df.pivot(index=clustering, columns=batch)["size"]
     perc_clust = np.array((constitution.T / np.sum(constitution.T, axis=0)))
     clusters = adata.obs[clustering].cat.categories
     batches = adata.obs[batch].cat.categories
 
-    fig, ax = plt.subplots(figsize=figsize)
+    _fig, ax = plt.subplots(figsize=figsize)
     ax.grid(False)
     bottom = np.zeros(clusters.shape)
-    for i, b in enumerate(batches):
-        ax.bar(clusters, perc_clust[i], 0.6, bottom=bottom, yerr=0, label=batches[i])
+    for i, batch in enumerate(batches):
+        ax.bar(clusters, perc_clust[i], 0.6, bottom=bottom, yerr=0, label=batch)
         bottom += perc_clust[i]
-        
-    ax.legend(loc='right', bbox_to_anchor=(1.2, 0.5));
+
+    ax.legend(loc="right", bbox_to_anchor=(1.2, 0.5))
+
