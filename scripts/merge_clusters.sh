@@ -16,7 +16,7 @@ OUTPUT="/g/arendt/npapadop/repos/platython-notebook/pd_6dpf_nuclei_louvain_merge
 
 source ${CONDA_BASE}/etc/profile.d/conda.sh
 conda activate /g/arendt/npapadop/repos/condas/scanpy
-python ${SCRIPT} 
+python ${SCRIPT} ${INPUT} louvain -o ${OUTPUT} --verbose
 
 conda deactivate /g/arendt/npapadop/repos/condas/nikonda
 module unload Anaconda3/2019.07
