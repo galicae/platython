@@ -247,3 +247,21 @@ def plot_coexpression(adata, groupby, colors, labels=None, legend_loc='upper rig
     ax.legend(handles=legend_elements, loc=legend_loc)
 
     plt.show();
+    
+
+def plot_cluster_composition(adata, clustering='leiden', batch='batch', figsize=(10, 5)):
+    count_series = adata.obs.groupby([clustering, batch]).size()
+    new_df = count_series.to_frame(name = 'size').reset_index()
+    constitution = new_df.pivot(index=clustering, columns=batch)['size']
+    perc_clust = np.array((constitution.T / np.sum(constitution.T, axis=0)))
+    clusters = adata.obs[clustering].cat.categories
+    batches = adata.obs[batch].cat.categories
+
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.grid(False)
+    bottom = np.zeros(clusters.shape)
+    for i, b in enumerate(batches):
+        ax.bar(clusters, perc_clust[i], 0.6, bottom=bottom, yerr=0, label=batches[i])
+        bottom += perc_clust[i]
+        
+    ax.legend(loc='right', bbox_to_anchor=(1.2, 0.5));
