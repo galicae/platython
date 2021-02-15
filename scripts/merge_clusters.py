@@ -51,6 +51,27 @@ def main(
         verbose=verbose,
     )
 
+    # calculate differential expression for the original clusters
+    sc.tl.rank_genes_groups(
+        adata,
+        groupby=original_clustering,
+        key_added=original_clustering,
+        method="wilcoxon",
+    )
+    if verbose:
+        now = datetime.datetime.now()
+        print("## DEG ORIGINAL %02d:%02d" % (now.hour, now.minute))
+
+    # calculate differential expression for the merged clusters
+    merged_clustering = original_clustering + "_merged"
+    sc.tl.rank_genes_groups(
+        adata, groupby=merged_clustering, key_added=merged_clustering, method="wilcoxon"
+    )
+    if verbose:
+        now = datetime.datetime.now()
+        print("## DEG MERGED %02d:%02d" % (now.hour, now.minute))
+
+    # write output
     adata.write_h5ad(out)
 
     if verbose:
