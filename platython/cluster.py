@@ -236,7 +236,6 @@ def merged_underdifferentiated(
         num_genes=num_genes,
         fold_cutoff=fold_difference,
         adj_pval_cutoff=adj_p_value,
-        verbose=verbose,
     )
 
     while merge_pair is not None:
@@ -252,7 +251,6 @@ def merged_underdifferentiated(
             num_genes=num_genes,
             fold_cutoff=fold_difference,
             adj_pval_cutoff=adj_p_value,
-            verbose=verbose,
         )
 
     return adata

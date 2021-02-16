@@ -11,8 +11,8 @@ SCRIPT="/g/arendt/npapadop/repos/platython/scripts/merge_clusters.py"
 
 module load Anaconda3/2019.07
 CONDA_BASE=$(conda info --base)
-INPUT="/g/arendt/npapadop/repos/platython-notebook/pd_6dpf_nuclei_jake.h5ad"
-OUTPUT="/g/arendt/npapadop/repos/platython-notebook/pd_6dpf_nuclei_louvain_merged.h5ad"
+INPUT="/g/arendt/npapadop/repos/platython-notebook/write/pd_6dpf_nuclei_jake.h5ad"
+OUTPUT="/g/arendt/npapadop/repos/platython-notebook/write/pd_6dpf_nuclei_louvain_merged.h5ad"
 
 source ${CONDA_BASE}/etc/profile.d/conda.sh
 conda activate /g/arendt/npapadop/repos/condas/scanpy
