@@ -1,0 +1,9 @@
+configfile: "config.yml"
+
+rule build_input:
+    input:
+        "config.yml"
+    output:
+        "pd_6dpf_all.h5ad"
+    script:
+        "scripts/read_and_concatenate_matrices.py"
