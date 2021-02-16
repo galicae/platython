@@ -19,3 +19,8 @@ clustering:
   adj_p_value : 0.05
   verbose : False
   cluster_resolution : 20
+
+dimred:
+  PCs : 200
+  NNs : 20
+  min_dist : 0.01

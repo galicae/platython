@@ -7,3 +7,35 @@ rule build_input:
         "pd_6dpf_all.h5ad"
     script:
         "scripts/read_and_concatenate_matrices.py"
+
+rule cpt_normalisation:
+    input:
+        "{sample}.h5ad"
+    output:
+        "{sample}_cpt.h5ad"
+    script:
+        "scripts/cpt_normalisation.py"
+
+rule dimred:
+    input:
+        "{sample}.h5ad"
+    output:
+        "{sample}_pca.h5ad"
+    script:
+        "scripts/pca_umap.py"
+
+rule leiden_and_merge:
+    input:
+        "{sample}.h5ad"
+    output:
+        "{sample}_leiden.h5ad"
+    script:
+        "scripts/leiden.py"
+
+rule louvain_and_merge:
+    input:
+        "{sample}.h5ad"
+    output:
+        "{sample}_louvain.h5ad"
+    script:
+        "scripts/louvain.py"

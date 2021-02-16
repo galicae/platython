@@ -43,5 +43,5 @@ for adata in data_list:
     # adata.var["emapper"] = LUT.loc[adata.var.index].name_emapper
 
 # build input object
-pd_6dpf_nuclei = data_list[0].concatenate(data_list[1:], batch_categories=name_list)
-pd_6dpf_nuclei.write_h5ad("pd_6dpf_all.h5ad")
+concat = data_list[0].concatenate(data_list[1:], batch_categories=name_list)
+concat.write_h5ad(snakemake.output[0])
