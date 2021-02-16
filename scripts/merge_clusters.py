@@ -85,16 +85,17 @@ if __name__ == "__main__":
         much from each other in terms of differentially expressed genes."""
     )
     parser.add_argument(
-        "file_in", metavar="FILE", help="The clustered object, an AnnData file."
+        "file_in", metavar="INPUT", help="The clustered object, an AnnData file."
     )
     parser.add_argument(
-        "clustering", metavar="STR", help="The name of the clustering to merge."
+        "clustering", metavar="CLUSTERING", help="The name of the clustering to merge."
     )
     parser.add_argument(
         "-o",
         "--out",
         dest="file_out",
-        metavar="FILE",
+        metavar="OUTPUT",
+        default=None,
         help="""Path to the output object. If not specified, the results will be stored in the .obs
         and .uns slots of the current object.""",
     )
@@ -139,7 +140,7 @@ if __name__ == "__main__":
     main(
         file_in=args.file_in,
         original_clustering=args.clustering,
-        out=args.out,
+        out=args.file_out,
         num_genes=args.genes,
         min_cells=args.cells,
         fold_difference=args.foldchange,
