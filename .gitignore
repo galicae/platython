@@ -1,4 +1,9 @@
+# snakemake
+*.png
+recipes/.snakemake
+
 # scanpy
+*.h5ad
 data/
 write/
 cache/
