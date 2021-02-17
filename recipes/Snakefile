@@ -1,5 +1,13 @@
 configfile: "config.yml"
 
+rule single_objects:
+    input:
+        expand("{dataset_loc}", dataset_loc=config["samples"].values())
+    output:
+        expand("{dataset}.h5ad", dataset=config["samples"].keys())
+    script:
+        "scripts/read_single.py"
+
 rule build_input:
     input:
         "config.yml"
@@ -30,7 +38,7 @@ rule leiden_and_merge:
     output:
         "{sample}_leiden.h5ad"
     script:
-        "scripts/leiden.py"
+        "scripts/cluster_leiden.py"
 
 rule louvain_and_merge:
     input:
@@ -38,4 +46,4 @@ rule louvain_and_merge:
     output:
         "{sample}_louvain.h5ad"
     script:
-        "scripts/louvain.py"
+        "scripts/cluster_louvain.py"
