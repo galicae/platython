@@ -4,7 +4,7 @@ rule single_objects:
     input:
         expand("{dataset_loc}", dataset_loc=config["samples"].values())
     output:
-        expand("{dataset}.h5ad", dataset=config["samples"].keys())
+        expand("data/{dataset}.h5ad", dataset=config["samples"].keys())
     script:
         "scripts/read_single.py"
 
@@ -12,38 +12,63 @@ rule build_input:
     input:
         "config.yml"
     output:
-        "pd_6dpf_all.h5ad"
+        "data/pd_6dpf_all.h5ad"
     script:
         "scripts/read_and_concatenate_matrices.py"
 
 rule cpt_normalisation:
     input:
-        "{sample}.h5ad"
+        "data/{sample}.h5ad"
     output:
-        "{sample}_cpt.h5ad"
+        "data/{sample}_cpt.h5ad"
     script:
         "scripts/cpt_normalisation.py"
 
+rule sct_normalisation:
+    input:
+        "data/{sample}.h5ad"
+    output:
+        temp("data/{sample}_tmp.h5seurat"),
+        "data/{sample}_sct.h5seurat"
+    script:
+        "scripts/sct_normalisation.R"
+
+rule scran_normalisation:
+    input:
+        "data/{sample}.h5ad"
+    output:
+        "data/{sample}_scran.h5ad"
+    script:
+        "scripts/scran_normalisation.py"
+
 rule dimred:
     input:
-        "{sample}.h5ad"
+        "data/{sample}.h5ad"
     output:
-        "{sample}_pca.h5ad"
+        "data/{sample}_pca.h5ad"
     script:
         "scripts/pca_umap.py"
 
 rule leiden_and_merge:
     input:
-        "{sample}.h5ad"
+        "data/{sample}.h5ad"
     output:
-        "{sample}_leiden.h5ad"
+        "data/{sample}_leiden.h5ad"
     script:
         "scripts/cluster_leiden.py"
 
 rule louvain_and_merge:
     input:
-        "{sample}.h5ad"
+        "data/{sample}.h5ad"
     output:
-        "{sample}_louvain.h5ad"
+        "data/{sample}_louvain.h5ad"
     script:
         "scripts/cluster_louvain.py"
+
+rule seurat_to_anndata:
+    input:
+        "data/{sample}.h5seurat"
+    output:
+        "data/{sample}.h5ad"
+    script:
+        "scripts/seurat_to_ad.py"
