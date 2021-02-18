@@ -1,5 +1,16 @@
 configfile: "config.yml"
 
+rule all:
+    input:
+        "data/pd_6dpf_all_cpt_pca_leiden.h5ad",
+        "data/pd_6dpf_all_cpt_pca_louvain.h5ad",
+        "data/pd_6dpf_all_sct_pca_leiden.h5ad",
+        "data/pd_6dpf_all_sct_pca_louvain.h5ad",
+        "data/pd_6dpf_all_gg_cpt_pca_leiden.h5ad",
+        "data/pd_6dpf_all_gg_cpt_pca_louvain.h5ad",
+        "data/pd_6dpf_all_gg_sct_pca_leiden.h5ad",
+        "data/pd_6dpf_all_gg_sct_pca_louvain.h5ad"
+
 rule single_objects:
     input:
         expand("{dataset_loc}", dataset_loc=config["samples"].values())
@@ -8,13 +19,21 @@ rule single_objects:
     script:
         "scripts/read_single.py"
 
-rule build_input:
+rule simple_concatenate:
     input:
         "config.yml"
     output:
         "data/pd_6dpf_all.h5ad"
     script:
         "scripts/read_and_concatenate_matrices.py"
+
+rule subset_good_genes:
+    input:
+        "data/{sample}.h5ad"
+    output:
+        "data/{sample}_gg.h5ad"
+    script:
+        "scripts/subset_good_genes.py"
 
 rule cpt_normalisation:
     input:

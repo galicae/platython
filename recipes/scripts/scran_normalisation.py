@@ -1,25 +1,15 @@
-# first mute future warnings and only then import pandas
-import warnings
-
-warnings.simplefilter(action="ignore", category=FutureWarning)
-
-import numpy as np
-import scipy
-import pandas as pd
-import scanpy as sc
-
-from platython import preprocessing as pre
-
-import rpy2.rinterface_lib.callbacks
 import logging
 
+import scanpy as sc
+import scipy
+
+import rpy2.rinterface_lib.callbacks
 from rpy2.robjects import pandas2ri
 from rpy2.robjects import r
 from rpy2 import robjects as ro
 import anndata2ri
 
 sc.settings.verbosity = 3  # verbosity: errors (0), warnings (1), info (2), hints (3)
-sc.settings.set_figure_params(dpi=80, facecolor="white")
 
 # Ignore R warning messages
 # Note: this can be commented out to get more verbose R output
@@ -30,40 +20,13 @@ pandas2ri.activate()
 anndata2ri.activate()
 # %load_ext rpy2.ipython
 
-adata = sc.read_10x_mtx(
-    filein,
-    var_names="gene_ids",
-    cache=True,
-)
-
-rencken_loc = (
-    "/g/arendt/npapadop/data/single_cell/10x/references/top_expressed_genes_merged.txt"
-)
-k1m_mito_loc = "/g/arendt/npapadop/data/single_cell/10x/references/platy_mtdna-mapping_K1Mtranscripts.csv"
-bonus_mtdna_loc = "/g/arendt/npapadop/data/single_cell/10x/references/mmseqs2-discovered_bonus_mtDNAs.txt"
-
-mito = pre.get_mtdna(rencken_loc, k1m_mito_loc, bonus_mtdna_loc)
-ribo = pre.get_rrna(rencken_loc)
-
-LUT = pd.read_csv(
-    "/g/arendt/npapadop/data/single_cell/10x/references/twolut_slim.txt", sep="\t"
-)
-LUT["gene"] = LUT["gene"].str.replace("-", "_")
-LUT = LUT.set_index("gene")
-
-remove = np.concatenate((mito, ribo))
-
-pre.add_percent_mtdna(adata, mito)
-pre.add_percent_rrna(adata, ribo)
-pre.add_percent_good_genes(adata)
-pre.add_count_stats(adata)
-adata.var["emapper"] = LUT.loc[adata.var.index].name_emapper
-
+adata = sc.read(snakemake.input[0])
 adata.raw = adata
 
-adata
-
+# make a copy of the data so that we don't save unnecessary cluster assignments etc.
+# in the real object
 adata_pp = adata.copy()
+# perform fast CPT normalisation, log-transform and cluster coarsely
 sc.pp.normalize_per_cell(adata_pp, counts_per_cell_after=1e6)
 sc.pp.log1p(adata_pp)
 sc.pp.pca(adata_pp, n_comps=100)
@@ -77,7 +40,7 @@ data_mat = adata.X.T
 
 ro.globalenv["data_mat"] = data_mat
 ro.globalenv["input_groups"] = input_groups
-
+# use the coarse clusters to calculate size factors
 size_factors = r(
     """size_factors = BiocGenerics::sizeFactors(
         scran::computeSumFactors(
@@ -94,3 +57,5 @@ adata.X /= adata.obs["size_factors"].values[:, None]
 # immediately convert to csr else we have a matrix object at tidy.raw.X later
 adata.X = scipy.sparse.csr_matrix(adata.X)
 sc.pp.log1p(adata)
+
+adata.write(snakemake.output[0])
