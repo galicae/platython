@@ -3,12 +3,10 @@ import datetime
 import warnings
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
-from threadpoolctl import threadpool_limits
 
 import numpy as np
 import pandas as pd
 import scanpy as sc
-import anndata as ad
 
 
 def grouped_obs_mean(adata, group_key, layer=None):
@@ -200,6 +198,7 @@ def merge_underpopulated(adata, merged_clustering, min_cells=20, verbose=False):
             "Seeking to merge %d cluster(s) with %d or fewer cells into nearest neighbor cluster."
             % (len(candidates), min_cells)
         )
+    merged = np.array(adata.obs[merged_clustering], dtype=int)
     while any(counts < min_cells):
         averages = grouped_obs_mean(adata, merged_clustering)
         merged = np.array(adata.obs[merged_clustering], dtype=int)
