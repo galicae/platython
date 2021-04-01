@@ -14,8 +14,7 @@ from pandas.api.types import is_categorical_dtype
 
 import numpy as np
 
-import scanpy as sc
-from scanpy.plotting._tools import _get_palette
+from scanpy.plotting import _utils
 from typing import Tuple
 from functools import partial
 
@@ -130,7 +129,7 @@ def _color_vector(
 ) -> Tuple[np.ndarray, bool]:
     """
     (From ScanPy)
-    
+
     Map array of values to array of hex (plus alpha) codes.
     For categorical data, the return value is list of colors taken
     from the category palette or from the given `palette` value.
@@ -156,12 +155,27 @@ def _color_vector(
         return color_vector, True
 
 
+def _get_palette(adata, values_key: str, palette=None):
+    color_key = f"{values_key}_colors"
+    values = pd.Categorical(adata.obs[values_key])
+    if palette:
+        _utils._set_colors_for_categorical_obs(adata, values_key, palette)
+    elif color_key not in adata.uns or len(adata.uns[color_key]) < len(
+        values.categories
+    ):
+        #  set a default palette in case that no colors or few colors are found
+        _utils._set_default_colors_for_categorical_obs(adata, values_key)
+    else:
+        _utils._validate_palette(adata, values_key)
+    return dict(zip(values.categories, adata.uns[color_key]))
+
+
 def _get_color_source_vector(
     adata, value_to_plot, use_raw=False, gene_symbols=None, layer=None, groups=None
 ):
     """
     (From ScanPy)
-    
+
     Get array from adata that colors will be based on.
     """
     if value_to_plot is None:
@@ -302,4 +316,3 @@ def plot_cluster_composition(
         bottom += perc_clust[i]
 
     ax.legend(loc="right", bbox_to_anchor=(1.2, 0.5))
-
