@@ -115,7 +115,7 @@ def diagnostics_scatters(obj_list, obj_names):
 
 
 def named_genes_clust(adata, cluster, LUT, top=500):
-    top_genes = pd.DataFrame(adata.uns["rank_genes_groups"]["names"]).iloc[:, cluster][
+    top_genes = pd.DataFrame(adata.uns["rank_genes_groups"]["names"]).loc[:, cluster][
         :top
     ]
     no_emapper = LUT.loc[top_genes].name_emapper.str.contains("NA | NA")
