@@ -1,4 +1,4 @@
-import sys
+from tqdm import tqdm
 
 import matplotlib.pyplot as plt
 from matplotlib import colors
@@ -14,6 +14,7 @@ from pandas.api.types import is_categorical_dtype
 
 import numpy as np
 
+import scanpy as sc
 from scanpy.plotting import _utils
 from typing import Tuple
 from functools import partial
@@ -22,7 +23,43 @@ from descartes import PolygonPatch
 import alphashape
 
 
+org_dict = {
+    "red": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
+    "green": ((0.0, 1.0, 1.0), (0.5, 0.8, 0.8), (1.0, 0.6, 0.6)),
+    "blue": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
+    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
+}
+
+oranges = LinearSegmentedColormap("Oranges", org_dict)
+# oranges(0.5)
+
+sky_dict = {
+    "blue": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
+    "green": ((0.0, 1.0, 1.0), (0.5, 0.7, 0.7), (1.0, 0.4, 0.4)),
+    "red": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
+    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
+}
+
+sky = LinearSegmentedColormap("Skyblue", sky_dict)
+# sky(0.5)
+
+
 def diagnostics_hists(obj_list, obj_names):
+    """
+    Shortcut for basic QC plotting. Will output a 2x2 grid with
+    - log(rRNA%) histogram
+    - log(mtDNA%) histogram
+    - log(#UMIs per cell) histogram
+    - log(#genes per cell) histogram
+    for each `AnnData` object it is passed.
+
+    Parameters
+    ----------
+    obj_list: list
+        A list of `AnnData` objects.
+    obj_names: list
+        A list with the names of the objects.
+    """
     fig, ax = plt.subplots(ncols=2, nrows=2)
     fig.set_size_inches(10, 10)
     for i, obj in enumerate(obj_list):
@@ -220,27 +257,6 @@ def get_color(adata, value_to_plot, palette):
     return color_source_vector, color_vector, order
 
 
-org_dict = {
-    "red": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
-    "green": ((0.0, 1.0, 1.0), (0.5, 0.8, 0.8), (1.0, 0.6, 0.6)),
-    "blue": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
-    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
-}
-
-oranges = LinearSegmentedColormap("Oranges", org_dict)
-# oranges(0.5)
-
-sky_dict = {
-    "blue": ((0.0, 1.0, 1.0), (0.5, 1.0, 1.0), (1.0, 1.0, 1.0)),
-    "green": ((0.0, 1.0, 1.0), (0.5, 0.7, 0.7), (1.0, 0.4, 0.4)),
-    "red": ((0.0, 1.0, 1.0), (0.5, 0.5, 0.5), (1.0, 0.0, 0.0)),
-    "alpha": ((0.0, 0.0, 0.0), (0.5, 0.25, 0.25), (1.0, 0.5, 0.5)),
-}
-
-sky = LinearSegmentedColormap("Skyblue", sky_dict)
-# sky(0.5)
-
-
 def plot_coexpression(adata, groupby, colors, labels=None, legend_loc="upper right"):
     x = adata.obsm["X_umap"]
 
@@ -316,3 +332,60 @@ def plot_cluster_composition(
         bottom += perc_clust[i]
 
     ax.legend(loc="right", bbox_to_anchor=(1.2, 0.5))
+
+
+def print_dotplot(
+    adata,
+    marker_names,
+    prefix,
+    groupby="leiden",
+    gene_symbols="emapper",
+    results_per_page=80,
+):
+    markers = np.concatenate(marker_names)
+    num_markers = [len(m) for m in marker_names]
+    for i in range(np.sum(num_markers) // results_per_page):
+        sc.pl.dotplot(
+            adata,
+            markers[i * results_per_page : (i + 1) * results_per_page],
+            gene_symbols=gene_symbols,
+            groupby=groupby,
+            swap_axes=True,
+            save=prefix + f"{(i):02d}" + ".pdf",
+        )
+
+    sc.pl.dotplot(
+        adata,
+        markers[(i + 1) * results_per_page :],
+        gene_symbols=gene_symbols,
+        groupby=groupby,
+        swap_axes=True,
+        save=prefix + f"{(i+1):02d}" + ".pdf",
+    )
+
+
+def named_genes_clust(adata, cluster, LUT, top=500, uns_slot="rank_genes_groups"):
+    top_genes = pd.DataFrame(adata.uns[uns_slot]["names"])[cluster][:top]
+    no_emapper = LUT.loc[top_genes].name_emapper.str.contains("NA | NA")
+    no_mmseqs2 = LUT.loc[top_genes].name_emapper.str.contains("no_name")
+    keep = ~no_emapper & ~no_mmseqs2
+    return LUT.loc[top_genes][keep]
+
+
+def named_genes_per_cluster(
+    adata,
+    LUT,
+    groupby="leiden",
+    top_genes=1000,
+    column="name_emapper",
+    uns_slot="rank_genes_groups",
+):
+    clusters = np.unique(np.array(adata.obs[groupby], dtype=str))
+    marker_names = []
+    for i in tqdm(clusters):
+        tmp = named_genes_clust(adata, i, LUT, top=top_genes, uns_slot=uns_slot)
+        marker_names.append(np.array(tmp[column]))
+
+    num_markers = [len(m) for m in marker_names]
+
+    return num_markers

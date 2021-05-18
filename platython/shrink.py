@@ -82,6 +82,8 @@ def translate_to_gene(comp_summary, contig):
         gene = v
         if ",-1" in v:
             gene = v.split(",")[0]
+        if "-1," in v:
+            gene = v.split(",")[1]
         if v == "-1" or ("complicated" in v):
             gene = contig + "_" + str(i)
         gene_names[i] = gene
