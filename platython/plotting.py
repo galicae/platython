@@ -380,12 +380,10 @@ def named_genes_per_cluster(
     column="name_emapper",
     uns_slot="rank_genes_groups",
 ):
-    clusters = np.unique(np.array(adata.obs[groupby], dtype=str))
+    clusters = pd.DataFrame(adata.uns[uns_slot]["names"]).columns
     marker_names = []
     for i in tqdm(clusters):
         tmp = named_genes_clust(adata, i, LUT, top=top_genes, uns_slot=uns_slot)
         marker_names.append(np.array(tmp[column]))
 
-    num_markers = [len(m) for m in marker_names]
-
-    return num_markers
+    return marker_names
