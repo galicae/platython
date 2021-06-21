@@ -47,19 +47,19 @@ def size_factors(adata):
     import rpy2.robjects as ro
     import anndata2ri
 
-    ro.r("library(scran)")
+    ro.r("library(scran, quietly = T)")
     anndata2ri.activate()
-    
+
     adata_pp = adata.copy()
     sc.pp.normalize_per_cell(adata_pp, counts_per_cell_after=1e6)
     sc.pp.log1p(adata_pp)
     sc.pp.pca(adata_pp, n_comps=50)
 
     sc.pp.neighbors(adata_pp, n_pcs=50)
-    sc.tl.leiden(adata_pp, key_added='groups', resolution=0.5)
+    sc.tl.leiden(adata_pp, key_added="groups", resolution=0.5)
 
-    #Preprocess variables for scran normalization
-    ro.globalenv["input_groups"] = adata_pp.obs['groups']
+    # Preprocess variables for scran normalization
+    ro.globalenv["input_groups"] = adata_pp.obs["groups"]
     ro.globalenv["data_mat"] = adata.X.T
     ro.r("sce <- SingleCellExperiment(list(counts=data_mat))")
     ro.r("sum.factors <- computeSumFactors(sce, clusters=input_groups, min.mean=0.1)")
