@@ -2,7 +2,7 @@
 #SBATCH -J TOME24-48
 #SBATCH -t 0:60:00
 #SBATCH -c 1
-#SBATCH --mem=10G
+#SBATCH --mem=50G
 #SBATCH -o /g/arendt/npapadop/cluster/TOME_%j.out
 #SBATCH -e /g/arendt/npapadop/cluster/TOME_%j.err
 

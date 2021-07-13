@@ -47,7 +47,7 @@ def size_factors(adata):
     import rpy2.robjects as ro
     import anndata2ri
 
-    ro.r("library(scran, quietly = T)")
+    ro.r("suppressMessages(library(scran))")
     anndata2ri.activate()
 
     adata_pp = adata.copy()

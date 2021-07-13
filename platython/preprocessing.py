@@ -87,3 +87,25 @@ def add_count_stats(adata):
     """
     adata.obs["nCount_RNA"] = np.asarray(np.sum(adata.X, axis=1))[:, 0]
     adata.obs["nFeature_RNA"] = np.asarray(np.sum(adata.X > 0, axis=1))[:, 0]
+
+
+def get_LUT(lut_loc="/g/arendt/npapadop/data/single_cell/10x/references/twolut_slim.txt"):
+    """
+    Get the look-up table with the emapper and MMSeqs2 annotation.
+    """
+    LUT = pd.read_csv(lut_loc, sep="\t")
+    LUT["gene"] = LUT["gene"].str.replace("-", "_")
+    LUT = LUT.set_index('gene')
+
+    emapper = LUT.name_emapper.str.split("|", expand=True).loc[:, 1:]
+    mmseqs2 = LUT.name_mmseqs2hit.str.split("|", expand=True).loc[:, 1:]
+
+    best_name = emapper[1].str.strip().values
+    best_name[best_name == "NA"] = emapper[2].str.strip()[best_name == "NA"]
+    best_name[best_name == "NA"] = mmseqs2[1].str.strip()[best_name == "NA"]
+    best_name[best_name == "no_name_found"] = "NA"
+    to_plot = best_name != "NA"
+
+    LUT["best"] = best_name + " [" + emapper.index.values + "]"
+    LUT["plot"] = to_plot
+    return LUT

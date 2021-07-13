@@ -366,10 +366,8 @@ def print_dotplot(
 
 def named_genes_clust(adata, cluster, LUT, top=500, uns_slot="rank_genes_groups"):
     top_genes = pd.DataFrame(adata.uns[uns_slot]["names"])[cluster][:top]
-    no_emapper = LUT.loc[top_genes].name_emapper.str.contains("NA | NA")
-    no_mmseqs2 = LUT.loc[top_genes].name_emapper.str.contains("no_name")
-    keep = ~no_emapper & ~no_mmseqs2
-    return LUT.loc[top_genes][keep]
+    to_plot = LUT.loc[top_genes]["plot"].values
+    return LUT.loc[top_genes][to_plot]
 
 
 def named_genes_per_cluster(
