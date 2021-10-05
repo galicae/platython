@@ -2,6 +2,8 @@
 
 # first mute future warnings and only then import pandas
 import warnings
+import sys
+import yaml
 
 warnings.simplefilter(action="ignore", category=FutureWarning)
 from pathlib import Path
@@ -22,7 +24,33 @@ from platython import normalise as pn
 from platython import tome as pt
 
 
-def main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose=True):
+def cluster_small_multiples(
+    adata, clust_key, size=60, frameon=False, legend_loc=None, **kwargs
+):
+    tmp = adata.copy()
+
+    for i, clust in enumerate(adata.obs[clust_key].cat.categories):
+        tmp.obs[clust] = adata.obs[clust_key].isin([clust]).astype("category")
+        tmp.uns[clust + "_colors"] = ["#d3d3d3", adata.uns[clust_key + "_colors"][i]]
+
+    sc.pl.umap(
+        tmp,
+        groups=tmp.obs[clust].cat.categories[1:].values,
+        color=adata.obs[clust_key].cat.categories.tolist(),
+        size=size,
+        frameon=frameon,
+        legend_loc=legend_loc,
+        **kwargs
+    )
+
+
+def main(out_dir, early_info, late_info, verbose=True):
+    early_loc, early_cluster, early_name = early_info
+    late_loc, late_cluster, late_name = late_info
+
+    print(early_loc, early_cluster)
+    sys.exit(1)
+
     # go to out_dir and operate there; create if it doesn't exist
     # thanks to https://stackoverflow.com/a/273227
     Path(out_dir).mkdir(parents=True, exist_ok=True)
@@ -36,8 +64,11 @@ def main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose=True
     # read data
     early = sc.read(early_loc)
     late = sc.read(late_loc)
+
     # create merged object
-    together = early.concatenate(late)
+    together = early.concatenate(
+        late, batch_key="dev_time", batch_categories=[early_name, late_name]
+    )
     together.X = together.layers["counts"]
 
     together.obs["size_factors"] = pn.size_factors(together)
@@ -64,14 +95,17 @@ def main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose=True
     # Run PCA with a standard 50 components; we will only use 20
     # for the UMAP that shows us how the data is not on top of each other.
     sc.pp.pca(together, n_comps=50, use_highly_variable=True, svd_solver="arpack")
+
     if verbose:
         sc.pp.neighbors(together, n_pcs=20, metric="cosine")
         sc.tl.umap(together, min_dist=0.01)
-        sc.pl.umap(together, color="batch", save="_no_integration.pdf")
+        cluster_small_multiples(
+            together, "dev_time", size=10, save="_no_integration.pdf"
+        )
 
     # now integrate using harmony
     ho = hm.run_harmony(
-        together.obsm["X_pca"], together.obs, "batch", plot_convergence=True
+        together.obsm["X_pca"], together.obs, "dev_time", plot_convergence=True
     )
     # save embedding under the appropriate slot
     together.obsm["X_harmony"] = ho.Z_corr.T
@@ -79,12 +113,8 @@ def main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose=True
     # if the users wish it
     if verbose:
         sc.pp.neighbors(together, metric="cosine", use_rep="X_harmony")
-
         sc.tl.umap(together, min_dist=0.01)
-        sc.pl.umap(together, color="batch", save="_integrated.pdf")
-
-        sc.pl.umap(together, color="batch", groups=["0"], save="_batch0.pdf")
-        sc.pl.umap(together, color="batch", groups=["1"], save="_batch1.pdf")
+        cluster_small_multiples(together, "dev_time", size=10, save="_integrated.pdf")
 
     # calculate the distance matrix on the harmony embedding
     d_harm_cos = sp.spatial.distance.pdist(together.obsm["X_harmony"], metric="cosine")
@@ -108,7 +138,7 @@ def main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose=True
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Map unique K1M IDs to the draft genome"
+        description="Map clusters between consecutive time points."
     )
     parser.add_argument(
         "-o",
@@ -117,47 +147,25 @@ if __name__ == "__main__":
         type=str,
         nargs=1,
         help="location of the output",
+        default=None
     )
     parser.add_argument(
-        "--from",
-        dest="early_loc",
-        metavar="/path/to/early/dataset",
+        "--config",
+        dest="config",
+        metavar="config file",
         type=str,
         nargs=1,
-        help="path to the processed early timepoint h5ad file",
-    )
-    parser.add_argument(
-        "--to",
-        dest="late_loc",
-        metavar="/path/to/late/dataset",
-        type=str,
-        nargs=1,
-        help="path to the processed late timepoint h5ad file",
-    )
-    parser.add_argument(
-        "--from-clust",
-        dest="early_cluster",
-        metavar="cluster slot",
-        type=str,
-        nargs=1,
-        help=".obs slot that holds the cluster IDs for the early timepoint",
-    )
-    parser.add_argument(
-        "--to-clust",
-        dest="late_cluster",
-        metavar="cluster slot",
-        type=str,
-        nargs=1,
-        help=".obs slot that holds the cluster IDs for the late timepoint",
+        help="config file instead of specifying seven parameters",
+        default=None
     )
     parser.add_argument("--verbose", dest="verbose", action="store_true", default=False)
-    args = parser.parse_args()
-    out_dir = args.out_dir[0]
-    early_loc = args.early_loc[0]
-    late_loc = args.late_loc[0]
-    early_cluster = args.early_cluster[0]
-    late_cluster = args.late_cluster[0]
-    verbose = args.verbose
-    # print(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose)
 
-    main(out_dir, early_loc, late_loc, early_cluster, late_cluster, verbose)
+    args = parser.parse_args()
+    if args.config[0] is not None:
+        with open(args.config[0], "r") as ymlfile:
+            cfg = yaml.safe_load(ymlfile)
+            out_dir = cfg["output_dir"]
+            verbose = cfg["verbose"]
+            early_info = [cfg["early"]["loc"], cfg["early"]["clust"], cfg["early"]["name"]]
+            late_info = [cfg["late"]["loc"], cfg["late"]["clust"], cfg["late"]["name"]]
+    main(out_dir, early_info, late_info, verbose)

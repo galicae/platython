@@ -1,0 +1,11 @@
+early:
+    loc: loc1
+    clust: leiden
+    name: 0hpf
+late:
+    loc: loc2
+    clust: leiden
+    name: 1hpf
+
+output_dir: here
+verbose: True
