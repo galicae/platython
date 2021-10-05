@@ -1,0 +1,11 @@
+early:
+    loc: /g/arendt/npapadop/repos/platython-notebook/24hpf/pd24hpf_nuclei_pdum-v2.0.h5ad
+    clust: leiden
+    name: 24hpf
+late:
+    loc: /g/arendt/npapadop/repos/platython-notebook/48hpf/pd48hpf_cell_nuclei_pdum-v2.0.h5ad
+    clust: leiden
+    name: 48hpf
+
+output_dir: /g/arendt/npapadop/data/single_cell/10x/TOME/pdum24hpf_48hpf/
+verbose: True
