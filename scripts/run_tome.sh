@@ -7,15 +7,16 @@
 #SBATCH -e /g/arendt/npapadop/cluster/TOME_%j.err
 
 # needed file list
-SCRIPT="/g/arendt/npapadop/repos/platython/scripts/tome.py"
+SCRIPT="/g/arendt/npapadop/repos/platython/scripts/tome_script.py"
 
 module load Anaconda3/2020.07
 CONDA_BASE=$(conda info --base)
+CONFIG=$1
 
 source ${CONDA_BASE}/etc/profile.d/conda.sh
 conda activate /g/arendt/npapadop/repos/condas/scanpy
 which python
-python ${SCRIPT} --config $1
+python ${SCRIPT} --config "${CONFIG}"
 
 conda deactivate
 module unload Anaconda3/2020.07
