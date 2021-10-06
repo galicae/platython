@@ -1,5 +1,5 @@
 #!/bin/bash -ex
-#SBATCH -J TOME24-48
+#SBATCH -J TOME
 #SBATCH -t 0:60:00
 #SBATCH -c 1
 #SBATCH --mem=50G
