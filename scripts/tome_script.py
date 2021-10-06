@@ -48,8 +48,8 @@ def main(out_dir, early_info, late_info, verbose=True):
     early_loc, early_cluster, early_name = early_info
     late_loc, late_cluster, late_name = late_info
 
-    print(early_loc, early_cluster)
-    sys.exit(1)
+    # print(early_loc, early_cluster)
+    # sys.exit(1)
 
     # go to out_dir and operate there; create if it doesn't exist
     # thanks to https://stackoverflow.com/a/273227
@@ -147,7 +147,7 @@ if __name__ == "__main__":
         type=str,
         nargs=1,
         help="location of the output",
-        default=None
+        default=None,
     )
     parser.add_argument(
         "--config",
@@ -156,7 +156,7 @@ if __name__ == "__main__":
         type=str,
         nargs=1,
         help="config file instead of specifying seven parameters",
-        default=None
+        default=None,
     )
     parser.add_argument("--verbose", dest="verbose", action="store_true", default=False)
 
@@ -166,6 +166,10 @@ if __name__ == "__main__":
             cfg = yaml.safe_load(ymlfile)
             out_dir = cfg["output_dir"]
             verbose = cfg["verbose"]
-            early_info = [cfg["early"]["loc"], cfg["early"]["clust"], cfg["early"]["name"]]
+            early_info = [
+                cfg["early"]["loc"],
+                cfg["early"]["clust"],
+                cfg["early"]["name"],
+            ]
             late_info = [cfg["late"]["loc"], cfg["late"]["clust"], cfg["late"]["name"]]
     main(out_dir, early_info, late_info, verbose)
