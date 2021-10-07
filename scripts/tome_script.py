@@ -99,6 +99,9 @@ def main(out_dir, early_info, late_info, verbose=True):
     if verbose:
         sc.pp.neighbors(together, n_pcs=20, metric="cosine")
         sc.tl.umap(together, min_dist=0.01)
+        sc.pl.umap(
+            together, color="dev_time"
+        )  # we need this so the "dev_time_colors" slot is initialized
         cluster_small_multiples(
             together, "dev_time", size=10, save="_no_integration.pdf"
         )
