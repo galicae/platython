@@ -1,6 +1,6 @@
 #!/bin/bash -ex
 #SBATCH -J TOME
-#SBATCH -t 0:60:00
+#SBATCH -t 120:00
 #SBATCH -c 1
 #SBATCH --mem=50G
 #SBATCH -o /g/arendt/npapadop/cluster/TOME_%j.out
