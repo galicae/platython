@@ -386,17 +386,22 @@ def named_genes_per_cluster(
 
     return marker_names
 
-def cluster_small_multiples(adata, clust_key, size=60, frameon=False, legend_loc=None, **kwargs):
+
+def cluster_small_multiples(
+    adata, clust_key, size=60, frameon=False, legend_loc=None, **kwargs
+):
     tmp = adata.copy()
 
-    for i,clust in enumerate(adata.obs[clust_key].cat.categories):
-        tmp.obs[clust] = adata.obs[clust_key].isin([clust]).astype('category')
-        tmp.uns[clust+'_colors'] = ['#d3d3d3', adata.uns[clust_key+'_colors'][i]]
+    for i, clust in enumerate(adata.obs[clust_key].cat.categories):
+        tmp.obs[clust] = adata.obs[clust_key].isin([clust]).astype("category")
+        tmp.uns[clust + "_colors"] = ["#d3d3d3", adata.uns[clust_key + "_colors"][i]]
 
-    sc.pl.umap(tmp,
+    sc.pl.umap(
+        tmp,
         groups=tmp.obs[clust].cat.categories[1:].values,
         color=adata.obs[clust_key].cat.categories.tolist(),
         size=size,
         frameon=frameon,
         legend_loc=legend_loc,
-        **kwargs)
+        **kwargs,
+    )
