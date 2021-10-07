@@ -129,8 +129,9 @@ def main(out_dir, early_info, late_info, verbose=True):
         d_harm_cos,
         np.array(early.obs[early_cluster], dtype=str),
         np.array(late.obs[late_cluster], dtype=str),
+        batch="dev_time",
         bootstrap_reps=500,
-        batches=["0", "1"],
+        batches=[early_name, late_name],
     )
     if verbose:
         fig, ax = plt.subplots()
