@@ -49,6 +49,41 @@ def grouped_obs_mean(adata, group_key, layer=None):
     return out
 
 
+def grouped_obs_present(adata, group_key, layer=None):
+    """
+    Helper function to calculate how many cells express each gene per group in an `AnnData` object.
+    Based on ivirshup's answer to a similar scanpy issue:
+    https://github.com/theislab/scanpy/issues/181#issuecomment-534867254
+
+    Parameters
+    ----------
+    adata : `AnnData` object The object to analyse group_key : string The name of the `.obs` entry
+        to group by. layer : string (default: None) The name of the `.layer` to calculate the
+        averages on. Will default to `.X` if none is specified.
+
+    Returns
+    -------
+    out : `pandas.DataFrame` A `DataFrame` where the columns are groups (the categories of
+        `group_key`) and the rows are genes of the selected layer.
+    """
+    if layer is not None:
+        getX = lambda x: x.layers[layer]
+    else:
+        getX = lambda x: x.X
+
+    grouped = adata.obs.groupby(group_key)
+    out = pd.DataFrame(
+        np.zeros((adata.shape[1], len(grouped)), dtype=np.float64),
+        columns=list(grouped.groups.keys()),
+        index=adata.var_names,
+    )
+
+    for group, idx in grouped.indices.items():
+        X = getX(adata[idx])
+        out[group] = np.ravel((X > 0).sum(axis=0, dtype=np.float64))
+    return out
+
+
 def find_closest_candidate(averages, candidates):
     """
     Given a list of eligible clusters (where #cells is smaller than a cutoff), this function will

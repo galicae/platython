@@ -3,9 +3,9 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from matplotlib import colors
 import matplotlib.cm as cm
-from matplotlib.patches import Patch
+import matplotlib.patches as mpatches
 from matplotlib.lines import Line2D
-from matplotlib.colors import Normalize, LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 
 import seaborn as sns
@@ -21,6 +21,10 @@ from functools import partial
 
 from descartes import PolygonPatch
 import alphashape
+
+from platython import utils as pu
+from platython import plotting as pl
+from platython import cluster as pc
 
 
 org_dict = {
@@ -296,8 +300,8 @@ def plot_coexpression(adata, groupby, colors, labels=None, legend_loc="upper rig
     if labels is None:
         labels = colors
     legend_elements = [
-        Patch(facecolor="skyblue", label=labels[0]),
-        Patch(facecolor="orange", label=labels[1]),
+        mpatches.Patch(facecolor="skyblue", label=labels[0]),
+        mpatches.Patch(facecolor="orange", label=labels[1]),
         Line2D(
             [0],
             [0],
@@ -405,3 +409,92 @@ def cluster_small_multiples(
         legend_loc=legend_loc,
         **kwargs,
     )
+
+
+def plot_cluster_composition(adata, cluster, batch, batch_labels=None, figsize=None):
+    count_series = adata.obs.groupby([cluster, batch]).size()
+    new_df = count_series.to_frame(name="size").reset_index()
+    constitution = new_df.pivot(index="leiden", columns="batch")["size"]
+
+    perc_clust = np.array((constitution.T / np.sum(constitution.T, axis=0)))
+
+    clusters = adata.obs.leiden.cat.categories
+    batches = adata.obs.batch.cat.categories
+    if figsize is None:
+        figsize = (len(clusters), 5)
+    fig, ax = plt.subplots(figsize=(25, 5))
+    ax.grid(False)
+    bottom = np.zeros(clusters.shape)
+    for i, b in enumerate(batches):
+        ax.bar(
+            clusters, perc_clust[i], 0.6, bottom=bottom, yerr=0, label=batch_labels[i]
+        )
+        bottom += perc_clust[i]
+
+    ax.legend(loc="right", bbox_to_anchor=(1.2, 0.5))
+
+
+def domino_plot(
+    adata,
+    gene,
+    palette=cm.magma_r,
+    group_by="leiden",
+    title="annot",
+    width=0.6,
+    log=True,
+    figsize=(15, 5),
+):
+    avg_exp = pc.grouped_obs_mean(adata, group_by)
+    avg_exp_color = pu.map_array_to_color(avg_exp.loc[gene], palette)
+
+    perc_exp = pc.grouped_obs_present(adata, group_by)
+
+    group_by_categories, samples_per_category = np.unique(
+        adata.obs[group_by], return_counts=True
+    )
+    order = np.argsort(-samples_per_category)
+    group_by_categories = group_by_categories[order]
+
+    samples_per_category = samples_per_category[order]
+    perc_per_category = perc_exp.loc[gene]
+    if log:
+        samples_per_category = np.log2(samples_per_category + 1)
+        perc_per_category = np.log2(perc_per_category + 1)
+
+    N = len(group_by_categories)
+    grid = np.mgrid[0:N:1, 0:1:1].reshape(2, -1).T
+
+    fig, ax = plt.subplots(figsize=figsize)
+    for i in range(N):
+        outline = mpatches.Rectangle(
+            grid[i] - [width / 2, 0],
+            width,
+            samples_per_category[i],
+            edgecolor="black",
+            facecolor="white",
+        )
+        express = mpatches.Rectangle(
+            grid[i] - [width / 2, 0],
+            width,
+            perc_per_category[i],
+            edgecolor="black",
+            facecolor=avg_exp_color[i],
+        )
+        ax.add_patch(outline)
+        ax.add_patch(express)
+
+    ax.set_xlim(-1, N)
+    ax.set_ylim(0, np.max(samples_per_category) + np.min(samples_per_category))
+    ax.set_xticks(np.arange(N))
+    ax.set_xticklabels(group_by_categories)
+    ax.grid(False, axis="x")
+    ax.set_title(adata.var[title].loc[gene])
+
+    divider = make_axes_locatable(ax)
+    cax = divider.append_axes("right", size="4%", pad=0.5)
+
+    vmin = 0
+    vmax = np.max(avg_exp.loc[gene])
+    sm = plt.cm.ScalarMappable(cmap=palette, norm=plt.Normalize(vmin=vmin, vmax=vmax))
+    sm._A = []
+    plt.colorbar(sm, cax=cax)

@@ -1,4 +1,5 @@
 import datetime
+import numpy as np
 
 
 def timestamp(detail=2, text=""):
@@ -22,3 +23,10 @@ def timestamp(detail=2, text=""):
         )
     else:
         pass
+
+
+def map_array_to_color(x, palette, xmax=None):
+    if xmax is None:
+        xmax = np.max(x)
+    color = palette(x / xmax)
+    return color
