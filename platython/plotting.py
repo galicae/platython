@@ -22,8 +22,7 @@ from functools import partial
 from descartes import PolygonPatch
 import alphashape
 
-from platython import utils as pu
-from platython import plotting as pl
+from platython import util as pu
 from platython import cluster as pc
 
 
