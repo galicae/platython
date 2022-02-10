@@ -1,5 +1,5 @@
 early:
-    loc: /g/arendt/npapadop/repos/platython-notebook/48hpf/pd48hpf_cell_nuclei_pdum-v2.0.h5ad
+    loc: /g/arendt/npapadop/repos/platython-notebook/48hpf/pd48hpf_good_pdum-v2.0.h5ad
     clust: leiden
     name: 48hpf
 late:

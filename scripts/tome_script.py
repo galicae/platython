@@ -130,7 +130,7 @@ def main(out_dir, early_info, late_info, verbose=True):
         np.array(early.obs[early_cluster], dtype=str),
         np.array(late.obs[late_cluster], dtype=str),
         batch="dev_time",
-        bootstrap_reps=500,
+        bootstrap_reps=10,
         batches=[early_name, late_name],
     )
     if verbose:

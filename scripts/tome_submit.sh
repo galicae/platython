@@ -9,5 +9,5 @@ PDUM96_120="/g/arendt/npapadop/repos/platython/scripts/config_96hpf_120hpf.yml"
 
 sbatch ${SCRIPT} ${PDUM24_48}
 sbatch ${SCRIPT} ${PDUM48_72}
-# sbatch ${SCRIPT} ${PDUM72_96}
-# sbatch ${SCRIPT} ${PDUM96_120}
+sbatch ${SCRIPT} ${PDUM72_96}
+sbatch ${SCRIPT} ${PDUM96_120}

@@ -3,7 +3,7 @@ early:
     clust: leiden
     name: 96hpf
 late:
-    loc: /g/arendt/npapadop/repos/platython-notebook/pd120hpf_nuclei_pdum-v2.0.h5ad
+    loc: /g/arendt/npapadop/repos/platython-notebook/6dpf_pdum-v20/pd120hpf_good_pdum-v2.0.h5ad
     clust: leiden
     name: 120hpf
 
