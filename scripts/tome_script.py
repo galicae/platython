@@ -138,6 +138,8 @@ def main(out_dir, early_info, late_info, verbose=True):
         sns.heatmap(res_harm_cos, ax=ax)
         plt.savefig("figures/heatmap.pdf")
     res_harm_cos.to_csv("./result.csv")
+    np.savetxt("./dist.csv", d_harm_cos, delimiter=",") 
+    together.write_h5ad(f"./pdum{early_name}_{late_name}.h5ad")
 
 
 if __name__ == "__main__":
