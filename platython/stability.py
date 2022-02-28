@@ -57,7 +57,8 @@ def calculate_stability(adata, n_comps, clust_res, k, pipeline_func=cluster_pipe
     prev_index = None
     for r in tqdm(range(replicates)):
         # subsample the data
-        subset = sc.pp.subsample(adata, fraction=fraction, copy=True, random_state=r)
+        keep = adata.obs.groupby("leiden").sample(frac=fraction, random_state=r).index
+        subset = adata[keep].copy()
         # cluster the subsampled data
         pipeline_func(subset, n_comps, clust_res, k, cluster_key="predict")
         # compare the subsampled clustering to the the real one and keep the best

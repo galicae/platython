@@ -191,10 +191,12 @@ def find_next_merge(
     num_genes=20,
     fold_cutoff=2,
     adj_pval_cutoff=0.05,
+    verbose=False,
 ):
     for _index, row in candidates.iterrows():
         i, j, _d = row
-        print("testing %s, %s" % (i, j))
+        if verbose:
+            print("testing %s, %s" % (i, j))
         if set([i, j]) in tested:
             continue
 
@@ -270,6 +272,7 @@ def merged_underdifferentiated(
         num_genes=num_genes,
         fold_cutoff=fold_difference,
         adj_pval_cutoff=adj_p_value,
+        verbose=verbose,
     )
 
     while merge_pair is not None:
@@ -285,6 +288,7 @@ def merged_underdifferentiated(
             num_genes=num_genes,
             fold_cutoff=fold_difference,
             adj_pval_cutoff=adj_p_value,
+            verbose=verbose,
         )
 
     return adata
