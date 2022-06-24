@@ -118,7 +118,7 @@ def find_closest_candidate(averages, candidates):
 
 
 def differentially_expressed_genes(
-    adata, groupby, group_1, group_2, adj_pval_cutoff=0.05, fold_cutoff=2
+    adata, groupby, group_1, group_2, significance=0.05, fold_cutoff=2, method="wilcoxon", layer=None
 ):
     """
     Find the number of differentially expressed genes between two clusters using the Wilcoxon test.
@@ -135,30 +135,39 @@ def differentially_expressed_genes(
         The first group.
     group_2 : str
         The second group.
-    adj_pval_cutoff : float (default: 0.05)
-        The adjusted p-value cutoff for significance of differential expression.
+    significance : float (default: 0.05)
+        The adjusted p-value cutoff for significance of differential expression (Wilcoxon test) or
+        the score cut-off (logistic regression)
     fold_cutoff : float (default: 2)
-        The fold change to require for differential expression.
+        The fold change to require for differential expression (only relevant for Wilcoxon test).
+    method: str
+        One of "wilcoxon" and "logreg".
 
     Returns
     -------
     int
         The number of over- or underexpressed genes between the two clusters.
     """
+    use_raw = False
+    if layer is None:
+        use_raw = True
     sc.tl.rank_genes_groups(
-        adata, groupby=groupby, groups=[group_1], reference=group_2, method="wilcoxon"
+        adata, groupby=groupby, groups=[group_1], reference=group_2, method=method, layer=layer, use_raw=use_raw
     )
 
-    logfoldchanges = adata.uns["rank_genes_groups"]["logfoldchanges"].astype(float)
-    pvals_adj = adata.uns["rank_genes_groups"]["pvals_adj"].astype(float)
+    if method == "wilcoxon":
+        logfoldchanges = adata.uns["rank_genes_groups"]["logfoldchanges"].astype(float)
+        pvals_adj = adata.uns["rank_genes_groups"]["pvals_adj"].astype(float)
 
-    overexpressed = (logfoldchanges > np.log(fold_cutoff)) & (
-        pvals_adj < adj_pval_cutoff
-    )
-    underexpressed = (logfoldchanges < -np.log(fold_cutoff)) & (
-        pvals_adj < adj_pval_cutoff
-    )
-    return int(np.sum(overexpressed | underexpressed))
+        overexpressed = (logfoldchanges > np.log(fold_cutoff)) & (
+            pvals_adj < significance
+        )
+        underexpressed = (logfoldchanges < -np.log(fold_cutoff)) & (
+            pvals_adj < significance
+        )
+        return int(np.sum(overexpressed | underexpressed))
+    elif method == "logreg":
+        return np.sum(np.array(adata.uns["rank_genes_groups"]["scores"].astype(float)) > 0)
 
 
 def find_closest_neighbours(adata, clustering):
@@ -190,7 +199,9 @@ def find_next_merge(
     tested,
     num_genes=20,
     fold_cutoff=2,
-    adj_pval_cutoff=0.05,
+    significance=0.05,
+    method="wilcoxon",
+    layer=None,
     verbose=False,
 ):
     for _index, row in candidates.iterrows():
@@ -205,8 +216,10 @@ def find_next_merge(
             clustering,
             i,
             j,
-            adj_pval_cutoff=adj_pval_cutoff,
+            significance=significance,
             fold_cutoff=fold_cutoff,
+            method=method,
+            layer=layer
         )
         if deg < num_genes:
             return i, j
@@ -259,7 +272,9 @@ def merged_underdifferentiated(
     merged_clustering,
     num_genes=20,
     fold_difference=2,
-    adj_p_value=0.05,
+    significance=0.05,
+    method="wilcoxon",
+    layer=None,
     verbose=False,
 ):
     tested = []
@@ -271,14 +286,16 @@ def merged_underdifferentiated(
         tested,
         num_genes=num_genes,
         fold_cutoff=fold_difference,
-        adj_pval_cutoff=adj_p_value,
+        significance=significance,
+        method=method,
+        layer=layer,
         verbose=verbose,
     )
 
     while merge_pair is not None:
         to_merge, merge_with = merge_pair
         tested.append(set(merge_pair))
-        _merge_clusters(adata, merged_clustering, to_merge, merge_with)
+        _merge_clusters(adata, merged_clustering, to_merge, merge_with, verbose=verbose)
         candidates = find_closest_neighbours(adata, merged_clustering)
         merge_pair = find_next_merge(
             adata,
@@ -287,7 +304,8 @@ def merged_underdifferentiated(
             tested,
             num_genes=num_genes,
             fold_cutoff=fold_difference,
-            adj_pval_cutoff=adj_p_value,
+            significance=significance,
+            layer=layer,
             verbose=verbose,
         )
 
@@ -300,7 +318,9 @@ def merge_clusters(
     num_genes=20,
     min_cells=10,
     fold_difference=2,
-    adj_p_value=0.05,
+    significance=0.05,
+    method="wilcoxon",
+    layer=None,
     verbose=False,
 ):
     merged_clustering = original_clustering + "_merged"
@@ -329,7 +349,10 @@ def merge_clusters(
         merged_clustering,
         num_genes=num_genes,
         fold_difference=fold_difference,
-        adj_p_value=adj_p_value,
+        significance=significance,
+        method=method,
+        layer=layer,
+        verbose=verbose
     )
     if verbose:
         now = datetime.datetime.now()
