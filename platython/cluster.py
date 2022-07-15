@@ -170,8 +170,8 @@ def differentially_expressed_genes(
         return np.sum(np.array(adata.uns["rank_genes_groups"]["scores"].astype(float)) > 0)
 
 
-def find_closest_neighbours(adata, clustering):
-    averages = grouped_obs_mean(adata, clustering)
+def find_closest_neighbours(adata, clustering, layer=None):
+    averages = grouped_obs_mean(adata, clustering, layer=layer)
     corr = np.corrcoef(averages.T)
     clusters = np.array(averages.columns)
 
@@ -267,7 +267,7 @@ def merge_underpopulated(adata, merged_clustering, min_cells=20, verbose=False):
     return adata
 
 
-def merged_underdifferentiated(
+def merge_underdifferentiated(
     adata,
     merged_clustering,
     num_genes=20,
@@ -278,7 +278,7 @@ def merged_underdifferentiated(
     verbose=False,
 ):
     tested = []
-    candidates = find_closest_neighbours(adata, merged_clustering)
+    candidates = find_closest_neighbours(adata, merged_clustering, layer=layer)
     merge_pair = find_next_merge(
         adata,
         merged_clustering,
@@ -296,7 +296,7 @@ def merged_underdifferentiated(
         to_merge, merge_with = merge_pair
         tested.append(set(merge_pair))
         _merge_clusters(adata, merged_clustering, to_merge, merge_with, verbose=verbose)
-        candidates = find_closest_neighbours(adata, merged_clustering)
+        candidates = find_closest_neighbours(adata, merged_clustering, layer=layer)
         merge_pair = find_next_merge(
             adata,
             merged_clustering,
@@ -344,7 +344,7 @@ def merge_clusters(
     if verbose:
         now = datetime.datetime.now()
         print("## START_MERGE2 %02d:%02d" % (now.hour, now.minute))
-    adata = merged_underdifferentiated(
+    adata = merge_underdifferentiated(
         adata,
         merged_clustering,
         num_genes=num_genes,
