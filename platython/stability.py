@@ -52,18 +52,18 @@ def cluster_to_jaccard(goal, prediction):
             tabulated[x, y] /= freq_i + freq_j - tabulated[x, y]
     return tabulated
 
-def calculate_stability(adata, n_comps, clust_res, k, pipeline_func=cluster_pipeline, replicates=20, fraction=0.8):
-    stability = np.zeros((replicates, len(adata.obs.leiden.cat.categories)))
+def calculate_stability(adata, n_comps, clust_res, k, clust_key="leiden", pipeline_func=cluster_pipeline, replicates=20, fraction=0.8):
+    stability = np.zeros((replicates, len(adata.obs[clust_key].cat.categories)))
     prev_index = None
     for r in tqdm(range(replicates)):
         # subsample the data
-        keep = adata.obs.groupby("leiden").sample(frac=fraction, random_state=r).index
+        keep = adata.obs.groupby(clust_key).sample(frac=fraction, random_state=r).index
         subset = adata[keep].copy()
         # cluster the subsampled data
         pipeline_func(subset, n_comps, clust_res, k, cluster_key="predict")
         # compare the subsampled clustering to the the real one and keep the best
         # matching subsampled cluster
-        goal = subset.obs["leiden"].values
+        goal = subset.obs[clust_key].values
         pred = subset.obs["predict"].values
         overview = cluster_to_jaccard(goal, pred)
         stability[r] = np.max(overview, axis=1)

@@ -393,7 +393,7 @@ def cluster_small_multiples(
 def plot_cluster_composition(adata, cluster, batch, batch_labels=None, figsize=None):
     count_series = adata.obs.groupby([cluster, batch]).size()
     new_df = count_series.to_frame(name="size").reset_index()
-    constitution = new_df.pivot(index=cluster, columns="batch")["size"]
+    constitution = new_df.pivot(index=cluster, columns=batch)["size"]
 
     perc_clust = np.array((constitution.T / np.sum(constitution.T, axis=0)))
 
