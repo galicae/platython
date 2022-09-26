@@ -5,7 +5,9 @@ from numpy.random import default_rng
 from scipy.sparse.csgraph import connected_components
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 from matplotlib.cm import ScalarMappable
+from matplotlib.patches import ConnectionPatch
 
 from platython import util as pu
 from platython import cluster as pc
@@ -145,6 +147,8 @@ def get_dot_size(
     target_clustering,
     query_genes=None,
     target_genes=None,
+    query_gene_names=None,
+    target_gene_names=None,
 ):
     query_cluster_size = query.obs[query_clustering].value_counts()
     target_cluster_size = target.obs[target_clustering].value_counts()
@@ -162,6 +166,15 @@ def get_dot_size(
         target_perc_expr = target_perc_expr.loc[target_genes].copy().T
     else:
         print("No genes supplied; returning all genes.")
+
+    if query_gene_names is not None:
+        query_perc_expr.columns = query.var[query_gene_names].loc[
+            query_perc_expr.columns
+        ]
+    if target_gene_names is not None:
+        target_perc_expr.columns = target.var[target_gene_names].loc[
+            target_perc_expr.columns
+        ]
     return query_perc_expr, target_perc_expr
 
 
@@ -172,6 +185,8 @@ def get_dot_color(
     target_clustering,
     query_genes=None,
     target_genes=None,
+    query_gene_names=None,
+    target_gene_names=None,
 ):
     query_avg_expr = pc.grouped_obs_mean(query, query_clustering)
     target_avg_expr = pc.grouped_obs_mean(target, target_clustering)
@@ -181,6 +196,13 @@ def get_dot_color(
         target_avg_expr = target_avg_expr.loc[target_genes].copy().T
     else:
         print("No genes supplied; returning all genes.")
+
+    if query_gene_names is not None:
+        query_avg_expr.columns = query.var[query_gene_names].loc[query_avg_expr.columns]
+    if target_gene_names is not None:
+        target_avg_expr.columns = target.var[target_gene_names].loc[
+            target_avg_expr.columns
+        ]
     return query_avg_expr, target_avg_expr
 
 
@@ -224,3 +246,288 @@ def plot_colorbar_legend(cbar_legend, query_avg_expr, target_avg_expr, cmap="mag
     cbar_legend.yaxis.set_visible(False)
     cbar_legend.set_title("Mean expression\nin group", fontsize="small")
     cbar_legend.xaxis.set_tick_params(labelsize="small")
+
+
+def make_dotplot(
+    ax,
+    avg,
+    perc,
+    gene_names,
+    species,
+    clustering,
+    clust_color,
+    gene_color,
+    side="left",
+):
+    N, G = avg.shape
+    df_avg, df_perc, color = prepare_dotplot(avg, perc)
+    ax.scatter(
+        df_avg["row"],
+        df_avg["column"],
+        c=color,
+        s=df_perc["value"] * 200,
+        edgecolors="black",
+    )
+    ax.axis("equal")
+    ax.set_title(f"species: {species}, clustering: {clustering}")
+    ax.xaxis.set_ticks(np.arange(N))
+    ax.xaxis.set_ticklabels(avg.index, rotation=90)
+    ax.yaxis.set_ticks(np.arange(G), labels=gene_names)
+    if side == "left":
+        ax.yaxis.tick_right()
+    else:
+        ax.yaxis.tick_left()
+    ax.invert_yaxis()
+    [t.set_color(clust_color[i]) for i, t in enumerate(ax.xaxis.get_ticklabels())]
+    [t.set_color(gene_color[i]) for i, t in enumerate(ax.yaxis.get_ticklabels())]
+
+
+def add_connections(
+    fig, connections, query_gene_names, query_gene_colors, label_offset
+):
+    label_offset = np.array([label_offset, 0])
+    left = fig.get_axes()[0]
+    right = fig.get_axes()[1]
+
+    left_labels = {}
+    for l in left.get_yticklabels():
+        bbox = l.get_window_extent()
+        coords = fig.transFigure.inverted().transform(bbox)
+        left_labels[l.get_text()] = coords + label_offset
+
+    right_labels = {}
+    for l in right.get_yticklabels():
+        bbox = l.get_window_extent()
+        coords = fig.transFigure.inverted().transform(bbox)
+        right_labels[l.get_text()] = coords - label_offset
+
+    query_index = {g: i for i, g in enumerate(query_gene_names)}
+    for c in connections:
+        gene_from, gene_to = c
+        species_a = label_pos(left_labels, gene_from, side="left")
+        species_b = label_pos(right_labels, gene_to, side="right")
+        con = ConnectionPatch(
+            xyA=species_a,
+            xyB=species_b,
+            coordsA="figure fraction",
+            coordsB="figure fraction",
+            color=query_gene_colors[query_index[gene_from]],
+        )
+        right.add_artist(con)
+
+
+def dotplot(
+    query,
+    target,
+    connections,
+    query_cluster,
+    target_cluster,
+    query_species,
+    target_species,
+    pad=True,
+    x_offset=1,
+    y_offset=0,
+    grid_offset=30,
+    query_clustering="leiden",
+    target_clustering="leiden",
+    query_gene_names=None,
+    target_gene_names=None,
+    output="./paired_dotplot.png",
+):
+    # make a local copy, since connections is mutable
+    # and we might change it inadvertently
+    links = connections.copy()
+    # demultiplex the connected genes
+    query_genes = np.unique(links[:, 0])
+    target_genes = np.unique(links[:, 1])
+
+    # get average expression for each dot
+    query_avg_expr, target_avg_expr = get_dot_color(
+        query,
+        target,
+        query_clustering,
+        target_clustering,
+        query_genes=query_genes,
+        target_genes=target_genes,
+        query_gene_names=query_gene_names,
+        target_gene_names=target_gene_names,
+    )
+    # get expression percentage for each dot
+    query_perc_expr, target_perc_expr = get_dot_size(
+        query,
+        target,
+        query_clustering,
+        target_clustering,
+        query_genes=query_genes,
+        target_genes=target_genes,
+        query_gene_names=query_gene_names,
+        target_gene_names=target_gene_names,
+    )
+
+    # replace gene IDs with gene names, if so chosen
+    if query_gene_names is not None:
+        links[:, 0] = query.var[query_gene_names].loc[links[:, 0]]
+        query_genes = np.unique(links[:, 0])
+    if target_gene_names is not None:
+        links[:, 1] = target.var[target_gene_names].loc[links[:, 1]]
+        target_genes = np.unique(links[:, 1])
+
+    # pad gene names with spaces to make plotting more beautiful
+    if pad:
+        query_genes = np.array(
+            [pu.pad_string(g[:50], 50, side="right") for g in query_genes]
+        )
+        target_genes = np.array(
+            [pu.pad_string(g[:50], 50, side="left") for g in target_genes]
+        )
+        for i, g in enumerate(links[:, 0]):
+            links[i, 0] = pu.pad_string(g[:50], 50, side="right")
+        for i, g in enumerate(links[:, 1]):
+            links[i, 1] = pu.pad_string(g[:50], 50, side="left")
+
+    # keep track of what the clusters are:
+    query_clusters = query_avg_expr.index.values
+    target_clusters = target_avg_expr.index.values
+
+    # highlight target and query clusters to make inspecting the dotplot easier
+    query_clust_col = pu.highlight_cluster(query_clusters, query_cluster)
+    target_clust_col = pu.highlight_cluster(target_clusters, target_cluster)
+
+    # convert the links to an adjacency matrix and use it to find an optimal
+    # plotting order for the query/target genes
+    adj_matrix = calculate_adjacency_matrix(links, query_genes, target_genes)
+    _no_components, components = connected_components(adj_matrix, directed=False)
+    query_order, target_order = gene_order(adj_matrix, components, len(query_genes))
+
+    query_comp_color, target_comp_color = feature_colors(components, len(query_genes))
+
+    query_genes = query_genes[query_order]
+    query_comp_color = query_comp_color[query_order]
+    target_genes = target_genes[target_order]
+    target_comp_color = target_comp_color[target_order]
+
+    _plot_dotplot(
+        query_avg_expr,
+        target_avg_expr,
+        query_perc_expr,
+        target_perc_expr,
+        query_genes,
+        target_genes,
+        links,
+        query_clust_col,
+        target_clust_col,
+        query_comp_color,
+        target_comp_color,
+        query_species,
+        target_species,
+        x_offset=x_offset,
+        y_offset=y_offset,
+        grid_offset=grid_offset,
+        query_clustering=query_clustering,
+        target_clustering=target_clustering,
+        output=output,
+    )
+
+
+def _plot_dotplot(
+    query_avg_expr,
+    target_avg_expr,
+    query_perc_expr,
+    target_perc_expr,
+    query_genes,
+    target_genes,
+    connections,
+    query_cluster_colors,
+    target_cluster_colors,
+    query_gene_colors,
+    target_gene_colors,
+    query_species,
+    target_species,
+    x_offset=1,
+    y_offset=0,
+    grid_offset=30,
+    query_clustering="leiden",
+    target_clustering="leiden",
+    output="./paired_dotplot.png",
+):
+    # make shortcuts for the number of clusters and number of genes
+    query_N, query_G = query_avg_expr.shape
+    target_N, target_G = target_avg_expr.shape
+
+    # create empty figure that scales with number of clusters and genes
+    figsize = (
+        (query_N + target_N) / 2 + x_offset,
+        np.max([query_G, target_G]) / 2 + y_offset,
+    )
+
+    fig = plt.figure(figsize=figsize)
+    max_genes = np.max([query_G, target_G])
+    columns = query_N + target_N + grid_offset + 6
+    ax = fig.add_gridspec(max_genes, columns)
+
+    # add space for the left dotplot (query)
+    left_start = 0
+    if query_G != max_genes:
+        left_start = (max_genes - query_G) // 2 - 1
+    left_end = left_start + query_G
+    left = fig.add_subplot(ax[left_start:left_end, 0:query_N])
+
+    # add space for the right dotplot (target)
+    right_start = 0
+    if target_G != max_genes:
+        right_start = (max_genes - target_G) // 2 - 1
+    right_end = right_start + target_G
+
+    after_blank = query_N + grid_offset
+    before_legends = query_N + grid_offset + target_N
+    right = fig.add_subplot(
+        ax[
+            right_start:right_end,
+            after_blank:before_legends,
+        ]
+    )
+
+    left.set_zorder(0)
+    right.set_zorder(1)
+
+    make_dotplot(
+        left,
+        query_avg_expr,
+        query_perc_expr,
+        query_genes,
+        query_species,
+        query_clustering,
+        query_cluster_colors,
+        query_gene_colors,
+        side="left",
+    )
+
+    make_dotplot(
+        right,
+        target_avg_expr,
+        target_perc_expr,
+        target_genes,
+        target_species,
+        target_clustering,
+        target_cluster_colors,
+        target_gene_colors,
+        side="right",
+    )
+
+    # saving the figure: don't forget the dpi option!
+    fig.savefig(output)
+
+    # calculate label offset to make the links between genes more legible
+    label_offset = 1 / (query_N + target_N + grid_offset * 2) / 3
+    # draw appropriately colored lines between connected genes
+    add_connections(fig, connections, query_genes, query_gene_colors, label_offset)
+
+    dot_start = right_start + target_G // 3
+    dot_legend = fig.add_subplot(ax[dot_start : (dot_start + 1), -5:])
+    plot_dot_legend(dot_legend)
+
+    cbar_start = right_start + 2 * target_G // 3
+    cbar_legend = fig.add_subplot(ax[cbar_start : (cbar_start + 1), -3:])
+    plot_colorbar_legend(cbar_legend, query_avg_expr, target_avg_expr)
+
+    plt.savefig(output)

@@ -118,3 +118,16 @@ def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
             norm = Normalize(vmin=vmin, vmax=vmax)
 
     return norm
+
+
+def pad_string(x, pad_width, padder=' ', side='right'):
+    if len(x) < pad_width:
+        to_pad = pad_width - len(x)
+        pad = ''.join([padder] * to_pad)
+        if side == 'right':
+            x = x + pad
+        elif side == 'left':
+            x = pad + x
+        else:
+            print('Invalid side argument; returning string as-is.')
+    return x
