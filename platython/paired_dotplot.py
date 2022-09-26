@@ -13,16 +13,63 @@ from platython import plotting
 
 
 def prepare_dotplot(avg_expr, perc_expr, cmap="magma_r", vmin=0, vmax=None):
-    df_avg_expr = pd.DataFrame(avg_expr).reset_index().melt("index")
+    """Pivots average expression and percent expressed tables to make them dotplot-friendly.
+
+    Parameters
+    ----------
+    avg_expr : pandas DataFrame
+        Data frame that holds average expression for all genes and all clusters.
+    perc_expr : pandas DataFrame
+        Data frame that tracks the percentage of cells expressing each gene in every cluster.
+    cmap : str or Colormap, optional
+        The Colormap instance or registered colormap name used to map scalar data to colors, by
+        default "magma_r"
+    vmin : int, optional
+        Minimum average expression value to show, by default 0
+    vmax : _type_, optional
+        Maximum average expression value to show, by default None (defaults to maximum average expr.
+        value).
+
+    Returns
+    -------
+    df_avg_expr : pandas DataFrame
+        Melted data frame. Each row contains a cluster name, gene name, and the average expression
+        value of that gene in that cluster.
+    df_perc_expr : pandas DataFrame
+        Melted data frame. Each row contains a cluster name, gene name, and the percentage of cells
+        expressing the gene in that cluster.
+    color : numpy array
+        An array that holds RGBA-coded color values for the average expression in a cluster/gene
+        combination, according to the input color map.
+    """
+    df_avg_expr = avg_expr.reset_index().melt("index")
     df_avg_expr.columns = ["row", "column", "value"]
     color = pu.map_to_colormap(df_avg_expr["value"], cmap=cmap, vmin=vmin, vmax=vmax)
 
-    df_perc_expr = pd.DataFrame(perc_expr).reset_index().melt("index")
+    df_perc_expr = perc_expr.reset_index().melt("index")
     df_perc_expr.columns = ["row", "column", "value"]
     return df_avg_expr, df_perc_expr, color
 
 
 def label_pos(display_coords, key, side="left"):
+    """Get the edge coordinates of a label. Keep either the left or the right end of the word.
+
+    Parameters
+    ----------
+    display_coords : dict
+        A dictionary that holds the window extents of tick labels.
+    key : str
+        The label to retrieve; a gene name.
+    side : str, optional
+        One of "left" or "right"; depending on orientation will return the leftmost or rightmost position of the label. By default "left"
+
+    Returns
+    -------
+    x : float
+        The left or right edge of the label.
+    y : float
+        The middle of the label.
+    """
     x0, y0, x1, y1 = display_coords[key].flatten()
     if side == "left":
         x = x1
@@ -138,6 +185,13 @@ def get_dot_color(
 
 
 def plot_dot_legend(dot_legend):
+    """Create the dotplot legend, explaining dot size.
+
+    Parameters
+    ----------
+    dot_legend : matplotlib `axis`
+        The subplot of the grid that contains the dotplot legend.
+    """
     dot_legend.axis("equal")
     xticks = np.arange(5)
     dot_legend.scatter(
@@ -164,7 +218,7 @@ def _get_mappable(query_avg_expr, target_avg_expr, cmap="magma_r"):
     return ScalarMappable(norm, cmap=cmap)
 
 
-def plot_colorbar_legend(cbar_legend, query_avg_expr, target_avg_expr, cmap='magma_r'):
+def plot_colorbar_legend(cbar_legend, query_avg_expr, target_avg_expr, cmap="magma_r"):
     mappable = _get_mappable(query_avg_expr, target_avg_expr, cmap=cmap)
     mpl.colorbar.Colorbar(cbar_legend, mappable=mappable, orientation="horizontal")
     cbar_legend.yaxis.set_visible(False)
