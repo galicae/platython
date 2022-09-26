@@ -118,7 +118,14 @@ def find_closest_candidate(averages, candidates):
 
 
 def differentially_expressed_genes(
-    adata, groupby, group_1, group_2, significance=0.05, fold_cutoff=2, method="wilcoxon", layer=None
+    adata,
+    groupby,
+    group_1,
+    group_2,
+    significance=0.05,
+    fold_cutoff=2,
+    method="wilcoxon",
+    layer=None,
 ):
     """
     Find the number of differentially expressed genes between two clusters using the Wilcoxon test.
@@ -152,7 +159,13 @@ def differentially_expressed_genes(
     if layer is None:
         use_raw = True
     sc.tl.rank_genes_groups(
-        adata, groupby=groupby, groups=[group_1], reference=group_2, method=method, layer=layer, use_raw=use_raw
+        adata,
+        groupby=groupby,
+        groups=[group_1],
+        reference=group_2,
+        method=method,
+        layer=layer,
+        use_raw=use_raw,
     )
 
     if method == "wilcoxon":
@@ -167,7 +180,9 @@ def differentially_expressed_genes(
         )
         return int(np.sum(overexpressed | underexpressed))
     elif method == "logreg":
-        return np.sum(np.array(adata.uns["rank_genes_groups"]["scores"].astype(float)) > 0)
+        return np.sum(
+            np.array(adata.uns["rank_genes_groups"]["scores"].astype(float)) > 0
+        )
 
 
 def find_closest_neighbours(adata, clustering, layer=None):
@@ -219,7 +234,7 @@ def find_next_merge(
             significance=significance,
             fold_cutoff=fold_cutoff,
             method=method,
-            layer=layer
+            layer=layer,
         )
         if deg < num_genes:
             return i, j
@@ -352,7 +367,7 @@ def merge_clusters(
         significance=significance,
         method=method,
         layer=layer,
-        verbose=verbose
+        verbose=verbose,
     )
     if verbose:
         now = datetime.datetime.now()

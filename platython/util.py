@@ -1,5 +1,8 @@
 import datetime
 import numpy as np
+import pandas as pd
+import matplotlib as mpl
+from matplotlib import cm
 
 
 def timestamp(detail=2, text=""):
@@ -30,3 +33,88 @@ def map_array_to_color(x, palette, xmax=None):
         xmax = np.max(x)
     color = palette(x / xmax)
     return color
+
+
+def map_to_colormap(x, cmap="magma_r", vmin=0, vmax=None):
+    if vmax is None:
+        vmax = np.max(x)
+    norm = mpl.colors.Normalize(vmin=vmin, vmax=vmax)
+    m = cm.ScalarMappable(norm=norm, cmap=cmap)
+    return m.to_rgba(x)
+
+
+def get_connections_from_phylome(orthologs, query_genes, target_adata):
+    allowed = np.intersect1d(orthologs.index, query_genes)
+
+    found_orthologs = orthologs.loc[allowed].reset_index()
+    keep = found_orthologs["orthologs"].isin(target_adata.var.index)
+    found_orthologs = found_orthologs[keep]
+
+    connections = np.array(found_orthologs)
+    return connections
+
+
+def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):
+    phylome = pd.read_csv(phylome_loc, skiprows=13, sep="\t", header=None).drop(
+        columns=[12]
+    )
+    phylome.columns = [
+        "seed",
+        "type",
+        "target_taxid",
+        "orthologs",
+        "treefile",
+        "source",
+        "FamName",
+        "PrefName_seed",
+        "GeneName_seed",
+        "GeneName_target",
+        "OG_euk",
+        "target_species",
+    ]
+
+    keep = phylome["target_species"] == species
+    phylome = phylome[keep].copy()
+    phylome["gene_id"] = (
+        query_prefix
+        + "_"
+        + phylome["seed"].str.split("\.").str[1].str.split("_").str[:2].str.join("_")
+    )
+    phylome["orthologs"] = phylome["orthologs"].str.split(",|\|")
+    phylome = phylome.explode(column="orthologs")[["gene_id", "orthologs"]].copy()
+    phylome["orthologs"] = (
+        target_prefix + "_" + phylome["orthologs"].str.split("\.").str[1]
+    )
+
+    orthologs = phylome.set_index("gene_id")
+    orthologs.drop_duplicates(inplace=True)
+    return orthologs
+
+
+def highlight_cluster(clusters, cluster, bg="black", hl="red"):
+    clust_col = [bg] * len(clusters)
+    highlight = np.where(clusters == cluster)[0][0]
+    clust_col[highlight] = hl
+    return clust_col
+
+
+# from ScanPy
+def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
+    from matplotlib.colors import Normalize
+
+    try:
+        from matplotlib.colors import TwoSlopeNorm as DivNorm
+    except ImportError:
+        # matplotlib<3.2
+        from matplotlib.colors import DivergingNorm as DivNorm
+
+    if norm is not None:
+        if (vmin is not None) or (vmax is not None) or (vcenter is not None):
+            raise ValueError("Passing both norm and vmin/vmax/vcenter is not allowed.")
+    else:
+        if vcenter is not None:
+            norm = DivNorm(vmin=vmin, vmax=vmax, vcenter=vcenter)
+        else:
+            norm = Normalize(vmin=vmin, vmax=vmax)
+
+    return norm
