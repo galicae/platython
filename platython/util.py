@@ -43,7 +43,12 @@ def map_to_colormap(x, cmap="magma_r", vmin=0, vmax=None):
     return m.to_rgba(x)
 
 
-def get_connections_from_phylome(orthologs, query_genes, target_adata):
+def get_connections_from_phylome(
+    orthologs, query_genes, target_adata, target_genes=None, show_all=False
+):
+    if show_all:
+        # this is a hack but kinda elegant?
+        target_genes = []
     allowed = np.intersect1d(orthologs.index, query_genes)
 
     found_orthologs = orthologs.loc[allowed].reset_index()
@@ -51,7 +56,21 @@ def get_connections_from_phylome(orthologs, query_genes, target_adata):
     found_orthologs = found_orthologs[keep]
 
     connections = np.array(found_orthologs)
+    if target_genes is not None:
+        unconnected = []
+        for gene in query_genes:
+            if gene not in connections:
+                unconnected.append([gene, None])
+        for gene in target_genes:
+            if gene not in connections:
+                unconnected.append([None, gene])
+        connections = np.concatenate((connections, unconnected))
     return connections
+
+
+def unique_genes(connections):
+    real = connections != np.array(None)
+    return np.unique(connections[real])
 
 
 def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):

@@ -91,6 +91,8 @@ def calculate_adjacency_matrix(connections, query_genes, target_genes):
     target_connected = {gene: i for i, gene in enumerate(target_genes)}
 
     for [g1, g2] in connections:
+        if g1 is None or g2 is None:
+            continue
         i1 = query_connected[g1]
         i2 = target_connected[g2]
         adjacency[i1, i2] = True
@@ -304,6 +306,8 @@ def add_connections(
     query_index = {g: i for i, g in enumerate(query_gene_names)}
     for c in connections:
         gene_from, gene_to = c
+        if gene_from is None or gene_to is None:
+            continue
         species_a = label_pos(left_labels, gene_from, side="left")
         species_b = label_pos(right_labels, gene_to, side="right")
         con = ConnectionPatch(
@@ -338,8 +342,8 @@ def dotplot(
     # and we might change it inadvertently
     links = connections.copy()
     # demultiplex the connected genes
-    query_genes = np.unique(links[:, 0])
-    target_genes = np.unique(links[:, 1])
+    query_genes = pu.unique_genes(links[:, 0])
+    target_genes = pu.unique_genes(links[:, 1])
 
     # get average expression for each dot
     query_avg_expr, target_avg_expr = get_dot_color(
@@ -366,11 +370,15 @@ def dotplot(
 
     # replace gene IDs with gene names, if so chosen
     if query_gene_names is not None:
-        links[:, 0] = query.var[query_gene_names].loc[links[:, 0]]
-        query_genes = np.unique(links[:, 0])
+        for i, gene in enumerate(links[:, 0]):
+            if gene is not None:
+                links[i, 0] = query.var[query_gene_names].loc[gene]
+        query_genes = pu.unique_genes(links[:, 0])
     if target_gene_names is not None:
-        links[:, 1] = target.var[target_gene_names].loc[links[:, 1]]
-        target_genes = np.unique(links[:, 1])
+        for i, gene in enumerate(links[:, 1]):
+            if gene is not None:
+                links[i, 1] = target.var[target_gene_names].loc[gene]
+        target_genes = pu.unique_genes(links[:, 1])
 
     # pad gene names with spaces to make plotting more beautiful
     if pad:
@@ -381,9 +389,11 @@ def dotplot(
             [pu.pad_string(g[:50], 50, side="left") for g in target_genes]
         )
         for i, g in enumerate(links[:, 0]):
-            links[i, 0] = pu.pad_string(g[:50], 50, side="right")
+            if g is not None:
+                links[i, 0] = pu.pad_string(g[:50], 50, side="right")
         for i, g in enumerate(links[:, 1]):
-            links[i, 1] = pu.pad_string(g[:50], 50, side="left")
+            if g is not None:
+                links[i, 1] = pu.pad_string(g[:50], 50, side="left")
 
     # keep track of what the clusters are:
     query_clusters = query_avg_expr.index.values
