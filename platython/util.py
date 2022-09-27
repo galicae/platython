@@ -120,14 +120,26 @@ def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
     return norm
 
 
-def pad_string(x, pad_width, padder=' ', side='right'):
+def pad_string(x, pad_width, padder=" ", side="right"):
     if len(x) < pad_width:
         to_pad = pad_width - len(x)
-        pad = ''.join([padder] * to_pad)
-        if side == 'right':
+        pad = "".join([padder] * to_pad)
+        if side == "right":
             x = x + pad
-        elif side == 'left':
+        elif side == "left":
             x = pad + x
         else:
-            print('Invalid side argument; returning string as-is.')
+            print("Invalid side argument; returning string as-is.")
     return x
+
+
+def collapse_unrelated_clusters(adata, cluster, fine, coarse):
+    cluster_members = adata.obs[fine] == cluster
+    major_cluster_category = adata.obs[coarse][cluster_members].value_counts().index[0]
+
+    major_category_members = np.array(adata.obs[coarse] == major_cluster_category)
+
+    summary = adata.obs[coarse].astype(str).values
+    summary[major_category_members] = adata.obs[fine][major_category_members].values
+    adata.obs[fine + "_collapsed"] = summary
+    adata.obs[fine + "_collapsed"] = adata.obs[fine + "_collapsed"].astype("category")
