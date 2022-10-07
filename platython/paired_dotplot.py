@@ -337,6 +337,7 @@ def dotplot(
     query_gene_names=None,
     target_gene_names=None,
     output="./paired_dotplot.png",
+    center=True,
 ):
     # make a local copy, since connections is mutable
     # and we might change it inadvertently
@@ -436,6 +437,7 @@ def dotplot(
         query_clustering=query_clustering,
         target_clustering=target_clustering,
         output=output,
+        center=center,
     )
 
 
@@ -459,6 +461,7 @@ def _plot_dotplot(
     query_clustering="leiden",
     target_clustering="leiden",
     output="./paired_dotplot.png",
+    center=True,
 ):
     # make shortcuts for the number of clusters and number of genes
     query_N, query_G = query_avg_expr.shape
@@ -477,14 +480,14 @@ def _plot_dotplot(
 
     # add space for the left dotplot (query)
     left_start = 0
-    if query_G != max_genes:
+    if center and query_G != max_genes:
         left_start = (max_genes - query_G) // 2 - 1
     left_end = left_start + query_G
     left = fig.add_subplot(ax[left_start:left_end, 0:query_N])
 
     # add space for the right dotplot (target)
     right_start = 0
-    if target_G != max_genes:
+    if center and target_G != max_genes:
         right_start = (max_genes - target_G) // 2 - 1
     right_end = right_start + target_G
 

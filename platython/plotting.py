@@ -367,7 +367,14 @@ def get_color(adata, value_to_plot, palette):
     return color_source_vector, color_vector, order
 
 
-def plot_coexpression(adata, groupby, colors, labels=None, legend_loc="upper right"):
+def plot_coexpression(
+    adata,
+    groupby,
+    colors,
+    labels=None,
+    legend_loc="upper right",
+    highlight_clusters=True,
+):
     x = adata.obsm["X_umap"]
 
     _fig, ax = plt.subplots(figsize=(15, 10))
@@ -379,12 +386,15 @@ def plot_coexpression(adata, groupby, colors, labels=None, legend_loc="upper rig
     cax1 = divider.append_axes("right", size="5%", pad=0.05)
     cax2 = divider.append_axes("left", size="5%", pad=0.05)
 
-    for cluster in adata.obs[groupby].values.categories:
+    for i, cluster in enumerate(adata.obs[groupby].values.categories):
+        edge_color = "black"
+        if highlight_clusters:
+            edge_color = adata.uns[groupby + "_colors"][i]
         keep = adata.obs[groupby] == cluster
         alpha_shape = alphashape.alphashape(x[keep], 5)
         alpha_shape = alpha_shape.buffer(0.1)
         ax.add_patch(
-            PolygonPatch(alpha_shape, facecolor="none", edgecolor="black", lw=1.0)
+            PolygonPatch(alpha_shape, facecolor="none", edgecolor=edge_color, lw=1.0)
         )
 
     geneA, _colorA, orderA = get_color(adata, colors[0], sky)
