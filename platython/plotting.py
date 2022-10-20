@@ -3,6 +3,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from matplotlib import colors
 import matplotlib.cm as cm
+from matplotlib.patches import Patch
 import matplotlib.patches as mpatches
 from matplotlib.lines import Line2D
 from matplotlib.colors import LinearSegmentedColormap
@@ -596,3 +597,27 @@ def domino_plot(
     sm = plt.cm.ScalarMappable(cmap=palette, norm=plt.Normalize(vmin=vmin, vmax=vmax))
     sm._A = []
     plt.colorbar(sm, cax=cax)
+
+
+def map_fine_to_coarse(sm, species, fine, coarse, plot=sc.pl.umap, include_coarse=False):
+    fine_to_coarse = (
+        sm.sams[species]
+        .adata.obs[[fine, coarse]]
+        .drop_duplicates()
+        .reset_index(drop=True)
+    )
+
+    plot(sm.sams[species].adata, color=coarse)
+
+    lut = dict(
+        zip(
+            sm.sams[species].adata.obs[coarse].cat.categories,
+            sm.sams[species].adata.uns[coarse + "_colors"],
+        )
+    )
+    handles = [Patch(facecolor=lut[name]) for name in lut]
+    if include_coarse:
+        fine_to_coarse[fine] = species + "_" + fine_to_coarse[coarse].astype(str) + "_" + fine_to_coarse[fine].astype(str)
+    else:
+        fine_to_coarse[fine] = species + "_" + fine_to_coarse[fine].astype(str)
+    return fine_to_coarse, lut, handles

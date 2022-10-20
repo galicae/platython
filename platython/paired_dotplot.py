@@ -467,10 +467,16 @@ def _plot_dotplot(
     query_N, query_G = query_avg_expr.shape
     target_N, target_G = target_avg_expr.shape
 
+    # sometimes we end up overcorrecting when batch-producing
+    # images this way
+    y_size = np.max([query_G, target_G]) / 2 + y_offset
+    if y_size < 0:
+        y_size = np.max([query_G, target_G]) / 2
+
     # create empty figure that scales with number of clusters and genes
     figsize = (
         (query_N + target_N) / 2 + x_offset,
-        np.max([query_G, target_G]) / 2 + y_offset,
+        y_size
     )
 
     fig = plt.figure(figsize=figsize)
