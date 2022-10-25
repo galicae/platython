@@ -3,7 +3,7 @@ import time
 import pandas as pd
 
 
-def query_revigo(go_list, namespace="1", response_type="RTreeMap"):
+def _post_query_revigo(go_list):
     submission = "\n".join(go_list)
 
     payload = {
@@ -26,17 +26,32 @@ def query_revigo(go_list, namespace="1", response_type="RTreeMap"):
         )
         running = r.json()["running"]
         time.sleep(1)
+    return jobid
 
+
+def _fetch_responses(jobid, namespaces=["1"], response_types=["RTreeMap"]):
     # Fetch results
-    r = requests.post(
-        "http://revigo.irb.hr/QueryJob.aspx",
-        data={"jobid": jobid, "namespace": namespace, "type": response_type},
+    responses = {}
+    for namespace in namespaces:
+        for response_type in response_types:
+            r = requests.post(
+                "http://revigo.irb.hr/QueryJob.aspx",
+                data={"jobid": jobid, "namespace": namespace, "type": response_type},
+            )
+            responses[(namespace, response_type)] = r
+
+    return responses
+
+
+def ask_revigo(go_list, namespaces=["1"], response_types=["RTreeMap"]):
+    job_id = _post_query_revigo(go_list)
+    responses = _fetch_responses(
+        job_id, namespaces=namespaces, response_types=response_types
     )
+    return responses
 
-    return r
 
-
-def revigo_to_script(response, title="revigo", out="treemap.R"):
+def write_revigo_treemap(response, title="revigo", out="treemap.R"):
     lines = response.text.split("\n")
     for i, l in enumerate(lines):
         if "title =" in l:
