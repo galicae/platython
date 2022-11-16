@@ -338,6 +338,8 @@ def dotplot(
     target_gene_names=None,
     output="./paired_dotplot.png",
     center=True,
+    title=None,
+    title_font_size=16,
 ):
     # make a local copy, since connections is mutable
     # and we might change it inadvertently
@@ -438,6 +440,8 @@ def dotplot(
         target_clustering=target_clustering,
         output=output,
         center=center,
+        title=title,
+        title_font_size=title_font_size,
     )
 
 
@@ -461,6 +465,8 @@ def _plot_dotplot(
     query_clustering="leiden",
     target_clustering="leiden",
     output="./paired_dotplot.png",
+    title=None,
+    title_font_size=16,
     center=True,
 ):
     # make shortcuts for the number of clusters and number of genes
@@ -534,6 +540,8 @@ def _plot_dotplot(
     )
 
     # saving the figure: don't forget the dpi option!
+    if title is not None:
+        fig.suptitle(title, fontsize=title_font_size)
     fig.savefig(output)
 
     # calculate label offset to make the links between genes more legible
