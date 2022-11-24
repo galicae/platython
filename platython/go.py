@@ -1,6 +1,7 @@
 import requests
 import time
 import pandas as pd
+import numpy as np
 
 
 def _post_query_revigo(go_list):
@@ -91,3 +92,72 @@ def prepare_go_analysis(
         association_out, header=False, index=False, sep="\t"
     )
     return study, population, association_out
+
+
+def table_from_revigo(responses, namespace):
+    table = responses[(namespace, "Table")].text.split("\n")[:-1]
+    if len(table) == 1:
+        return None
+    for i, row in enumerate(table):
+        table[i] = row.rstrip().split("\t")
+        table[i][0] = table[i][0].replace('"', "")
+        table[i][1] = table[i][1].replace('"', "")
+
+    return pd.DataFrame(table[1:], columns=table[0])
+
+
+def group_GO_terms(table, inplace=True):
+    components = np.ones(table.shape[0], dtype=int) * -1
+    for i, _ in enumerate(components):
+        if i == 0:
+            components[i] = i
+        if table["PC_0"][i] == "null":
+            components[i] = components[i - 1]
+        else:
+            components[i] = components[i - 1] + 1
+    if inplace:
+        table["components"] = components
+    else:
+        return components
+
+
+def find_genes_by_go(terms, gene_map, adata, go_id="go_id", gene_id="gene_id"):
+    keep = gene_map[go_id].isin(terms)
+    genes = gene_map[gene_id][keep].values
+    return np.intersect1d(genes, adata.var.index)
+
+
+def get_go_enriched_genes(
+    terms,
+    query,
+    target,
+    target_species,
+    query_go_terms,
+    target_go_terms,
+    celltype_from,
+    celltype_to,
+    max_genes=50,
+):
+    query_genes = find_genes_by_go(terms, query_go_terms, query)
+    ranking = pd.DataFrame(query.uns["rank_genes_groups"]["names"])[celltype_from]
+    ranking = ranking.reset_index().set_index(celltype_from).loc[query_genes]
+    query_genes = ranking.sort_values(by="index")[:max_genes].index.values
+
+    target_genes = find_genes_by_go(terms, target_go_terms, target)
+    ranking = pd.DataFrame(target.uns["rank_genes_groups"]["names"])[celltype_to]
+    if not ranking[0].startswith(target_species):
+        ranking = target_species + "_" + ranking
+    ranking = ranking.reset_index().set_index(celltype_to).loc[target_genes]
+    target_genes = ranking.sort_values(by="index")[:max_genes].index.values
+
+    query_genes = [[g, None] for g in query_genes]
+    target_genes = [[None, g] for g in target_genes]
+    go_connections = query_genes + target_genes
+
+    return np.array(go_connections)
+
+
+def go_plot_title(terms, godag):
+    bla = godag[terms[0]]
+    title = bla.namespace + "/" + bla.name
+    return title

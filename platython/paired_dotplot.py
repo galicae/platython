@@ -90,6 +90,8 @@ def calculate_adjacency_matrix(connections, query_genes, target_genes):
     query_connected = {gene: i for i, gene in enumerate(query_genes)}
     target_connected = {gene: i for i, gene in enumerate(target_genes)}
 
+    if connections.shape[1] == 3:
+        connections = connections[:, :2]
     for [g1, g2] in connections:
         if g1 is None or g2 is None:
             continue
@@ -305,7 +307,17 @@ def add_connections(
 
     query_index = {g: i for i, g in enumerate(query_gene_names)}
     for c in connections:
-        gene_from, gene_to = c
+        linestyle = "dotted"
+        if len(c) == 3:
+            gene_from, gene_to, ls = c
+            if ls == 0:
+                linestyle = (0, (1, 5))
+            elif ls == 1:
+                linestyle = (0, (5, 5))
+            elif ls == 2:
+                linestyle = "solid"
+        else:
+            gene_from, gene_to = c
         if gene_from is None or gene_to is None:
             continue
         species_a = label_pos(left_labels, gene_from, side="left")
@@ -316,6 +328,7 @@ def add_connections(
             coordsA="figure fraction",
             coordsB="figure fraction",
             color=query_gene_colors[query_index[gene_from]],
+            linestyle=linestyle,
         )
         right.add_artist(con)
 
@@ -419,30 +432,33 @@ def dotplot(
     target_genes = target_genes[target_order]
     target_comp_color = target_comp_color[target_order]
 
-    _plot_dotplot(
-        query_avg_expr,
-        target_avg_expr,
-        query_perc_expr,
-        target_perc_expr,
-        query_genes,
-        target_genes,
-        links,
-        query_clust_col,
-        target_clust_col,
-        query_comp_color,
-        target_comp_color,
-        query_species,
-        target_species,
-        x_offset=x_offset,
-        y_offset=y_offset,
-        grid_offset=grid_offset,
-        query_clustering=query_clustering,
-        target_clustering=target_clustering,
-        output=output,
-        center=center,
-        title=title,
-        title_font_size=title_font_size,
-    )
+    if len(target_genes) > 0 and len(query_genes) > 0:
+        _plot_dotplot(
+            query_avg_expr,
+            target_avg_expr,
+            query_perc_expr,
+            target_perc_expr,
+            query_genes,
+            target_genes,
+            links,
+            query_clust_col,
+            target_clust_col,
+            query_comp_color,
+            target_comp_color,
+            query_species,
+            target_species,
+            x_offset=x_offset,
+            y_offset=y_offset,
+            grid_offset=grid_offset,
+            query_clustering=query_clustering,
+            target_clustering=target_clustering,
+            output=output,
+            center=center,
+            title=title,
+            title_font_size=title_font_size,
+        )
+    else:
+        pass
 
 
 def _plot_dotplot(
@@ -480,10 +496,7 @@ def _plot_dotplot(
         y_size = np.max([query_G, target_G]) / 2
 
     # create empty figure that scales with number of clusters and genes
-    figsize = (
-        (query_N + target_N) / 2 + x_offset,
-        y_size
-    )
+    figsize = ((query_N + target_N) / 2 + x_offset, y_size)
 
     fig = plt.figure(figsize=figsize)
     max_genes = np.max([query_G, target_G])
@@ -558,3 +571,46 @@ def _plot_dotplot(
     plot_colorbar_legend(cbar_legend, query_avg_expr, target_avg_expr)
 
     plt.savefig(output)
+
+
+def add_homology_context(connections, orthology):
+    query_genes = [g for g in connections[:, 0] if g is not None]
+    target_genes = [g for g in connections[:, 1] if g is not None]
+
+    query_orthology = np.intersect1d(query_genes, orthology.index)
+    target_orthology = np.intersect1d(target_genes, orthology.columns)
+
+    subset = (
+        orthology.loc[query_orthology][target_orthology]
+        .melt(ignore_index=False)
+        .reset_index(drop=False)
+    )
+
+    homologs = subset[subset["value"] > 0]
+
+    query_no_homology = np.setdiff1d(query_genes, homologs["gene_id"])
+    target_no_homology = np.setdiff1d(target_genes, homologs["variable"])
+
+    query_side = np.concatenate(
+        (
+            homologs["gene_id"].values,
+            query_no_homology,
+            [None] * len(target_no_homology),
+        )
+    )
+    target_side = np.concatenate(
+        (
+            homologs["variable"].values,
+            [None] * len(query_no_homology),
+            target_no_homology,
+        )
+    )
+    orthology_info = np.concatenate(
+        (
+            homologs["value"].values,
+            [0] * (len(query_no_homology) + len(target_no_homology)),
+        )
+    )
+
+    connections = np.array([query_side, target_side, orthology_info]).T
+    return connections
