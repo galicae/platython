@@ -587,20 +587,20 @@ def add_homology_context(connections, orthology):
     )
 
     homologs = subset[subset["value"] > 0]
-
-    query_no_homology = np.setdiff1d(query_genes, homologs["gene_id"])
-    target_no_homology = np.setdiff1d(target_genes, homologs["variable"])
+    homologs.columns = ["query_id", "target_id", "value"]
+    query_no_homology = np.setdiff1d(query_genes, homologs["query_id"])
+    target_no_homology = np.setdiff1d(target_genes, homologs["target_id"])
 
     query_side = np.concatenate(
         (
-            homologs["gene_id"].values,
+            homologs["query_id"].values,
             query_no_homology,
             [None] * len(target_no_homology),
         )
     )
     target_side = np.concatenate(
         (
-            homologs["variable"].values,
+            homologs["target_id"].values,
             [None] * len(query_no_homology),
             target_no_homology,
         )
