@@ -162,3 +162,30 @@ def collapse_unrelated_clusters(adata, cluster, fine, coarse):
     summary[major_category_members] = adata.obs[fine][major_category_members].values
     adata.obs[fine + "_collapsed"] = summary
     adata.obs[fine + "_collapsed"] = adata.obs[fine + "_collapsed"].astype("category")
+
+
+def get_orthologs(genes, orthology, target, celltype_to):
+    genes_in_table = np.intersect1d(genes, orthology.index)
+
+    to_include = np.sum(orthology.loc[genes_in_table]) == 2
+    orthologs = np.intersect1d(orthology.columns[to_include], target.var.index)
+
+    to_include = np.sum(orthology.loc[genes_in_table]) == 1
+    paralogs = np.intersect1d(orthology.columns[to_include], target.var.index)
+
+    scores = pd.DataFrame(target.uns["rank_genes_groups"]["scores"])[celltype_to]
+    names = pd.DataFrame(target.uns["rank_genes_groups"]["names"])[celltype_to]
+
+    framed = pd.DataFrame(scores).set_index(names)
+    significant = framed.loc[paralogs] > 0.01
+    homologs = np.concatenate((orthologs, paralogs[significant[celltype_to]]))
+
+    subset = orthology.loc[genes_in_table][homologs].melt(ignore_index=False)
+    subset.reset_index(drop=False, inplace=True)
+
+    connections = np.array(subset[subset["value"] > 0])
+
+    not_in_table = np.setdiff1d(genes, orthology.index)
+    unconnected = np.array([[g, None, 0] for g in not_in_table])
+
+    return np.concatenate((connections, unconnected))

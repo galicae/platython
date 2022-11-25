@@ -505,14 +505,14 @@ def _plot_dotplot(
 
     # add space for the left dotplot (query)
     left_start = 0
-    if center and query_G != max_genes:
+    if center and query_G > max_genes:
         left_start = (max_genes - query_G) // 2 - 1
     left_end = left_start + query_G
     left = fig.add_subplot(ax[left_start:left_end, 0:query_N])
 
     # add space for the right dotplot (target)
     right_start = 0
-    if center and target_G != max_genes:
+    if center and target_G > max_genes:
         right_start = (max_genes - target_G) // 2 - 1
     right_end = right_start + target_G
 
