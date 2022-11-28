@@ -129,7 +129,10 @@ def feature_colors(components, query_G, seed=42):
     comp, freq = np.unique(components, return_counts=True)
     rng = default_rng(seed)
     no_comps = len(comp[freq > 1])
-    pick_colors = rng.choice(len(plotting.godsnot_102), size=no_comps, replace=False)
+    if no_comps < 102:
+        pick_colors = rng.choice(len(plotting.godsnot_102), size=no_comps, replace=False)
+    else:
+        pick_colors = rng.choice(len(plotting.godsnot_102), size=no_comps, replace=True)
     godsnot_keep = {}
     for i, component in enumerate(comp[freq > 1]):
         godsnot_keep[component] = plotting.godsnot_102[pick_colors][i]
@@ -412,8 +415,14 @@ def dotplot(
                 links[i, 1] = pu.pad_string(g[:50], 50, side="left")
 
     # keep track of what the clusters are:
-    query_clusters = query_avg_expr.index.values
-    target_clusters = target_avg_expr.index.values
+    query_clusters = np.sort(query_avg_expr.index.values)
+    target_clusters = np.sort(target_avg_expr.index.values)
+
+    # reorder alphabetically so that both tables are oriented exactly the same way
+    query_perc_expr = query_perc_expr.loc[query_clusters]
+    query_avg_expr = query_avg_expr.loc[query_clusters]
+    target_perc_expr = target_perc_expr.loc[target_clusters]
+    target_avg_expr = target_avg_expr.loc[target_clusters]
 
     # highlight target and query clusters to make inspecting the dotplot easier
     query_clust_col = pu.highlight_cluster(query_clusters, query_cluster)

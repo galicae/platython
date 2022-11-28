@@ -186,6 +186,8 @@ def get_orthologs(genes, orthology, target, celltype_to):
     connections = np.array(subset[subset["value"] > 0])
 
     not_in_table = np.setdiff1d(genes, orthology.index)
-    unconnected = np.array([[g, None, 0] for g in not_in_table])
-
-    return np.concatenate((connections, unconnected))
+    if not_in_table.size > 0:
+        unconnected = np.array([[g, None, 0] for g in not_in_table])
+        return np.concatenate((connections, unconnected))
+    else:
+        return connections
