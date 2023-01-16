@@ -40,12 +40,12 @@ def grouped_obs_mean(adata, group_key, layer=None):
     out = pd.DataFrame(
         np.zeros((adata.shape[1], len(grouped)), dtype=np.float64),
         columns=list(grouped.groups.keys()),
-        index=adata.var_names,
     )
 
     for group, idx in grouped.indices.items():
         X = getX(adata[idx])
         out[group] = np.ravel(X.mean(axis=0, dtype=np.float64))
+    out.index = adata.var_names
     return out
 
 
