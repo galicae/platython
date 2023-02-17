@@ -220,19 +220,20 @@ def get_orthologs_overlap(genes1, genes2, query, target, orthology):
         three columns: 'query', 'target', and 'degree', where 'query' and 'target' are the gene
         names, and 'degree' is the degree of conservation, which can be either 1 or 2.
     """
-    genes1 = np.intersect1d(genes1, query.var.index)
-    genes2 = np.intersect1d(genes2, target.var.index)
-    genes1_in_table = np.intersect1d(genes1, orthology.index)
-    genes2_in_table = np.intersect1d(genes2, orthology.columns)
+    genes1_in_data = np.intersect1d(genes1, query.var.index)
+    genes2_in_data = np.intersect1d(genes2, target.var.index)
+    genes1_in_table = np.intersect1d(genes1_in_data, orthology.index)
+    genes2_in_table = np.intersect1d(genes2_in_data, orthology.columns)
 
     connections = []
 
-    _qo, _to = np.where(orthology.loc[genes1_in_table][genes2_in_table] == 2)
-    for q, t in zip(orthology.index[_qo], orthology.columns[_to]):
+    subset = orthology.loc[genes1_in_table][genes2_in_table]
+    _qo, _to = np.where(subset == 2)
+    for q, t in zip(subset.index[_qo], subset.columns[_to]):
         connections.append([q, t, "2"])
 
-    _qo, _to = np.where(orthology.loc[genes1_in_table][genes2_in_table] == 1)
-    for q, t in zip(orthology.index[_qo], orthology.columns[_to]):
+    _qo, _to = np.where(subset == 1)
+    for q, t in zip(subset.index[_qo], subset.columns[_to]):
         connections.append([q, t, "1"])
         
     return np.array(connections)
