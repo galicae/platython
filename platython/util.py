@@ -111,6 +111,8 @@ def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):
 
 
 def highlight_cluster(clusters, cluster, bg="black", hl="red"):
+    if cluster is None or cluster == "":
+        return bg
     clust_col = [bg] * len(clusters)
     highlight = np.where(clusters == cluster)[0][0]
     clust_col[highlight] = hl
@@ -191,3 +193,46 @@ def get_orthologs(genes, orthology, target, celltype_to):
         return np.concatenate((connections, unconnected))
     else:
         return connections
+
+
+def get_orthologs_overlap(genes1, genes2, query, target, orthology):
+    """
+    Returns a DataFrame of homologous gene pairs between two sets of genes based on their presence
+    in an orthology table.
+
+    Parameters
+    ----------
+    genes1 : numpy.ndarray
+        A series of gene names.
+    genes2 : numpy.ndarray
+        A series of gene names.
+    query : anndata.AnnData
+        An AnnData object containing the query genes as indices of the `.var` slot.
+    target : anndata.AnnData
+        An AnnData object containing the target genes as indices of the `.var` slot.
+    orthology : pandas.core.frame.DataFrame
+        A DataFrame containing the orthology information.
+
+    Returns
+    -------
+    connections : pandas.core.frame.DataFrame
+        A DataFrame of homologous gene pairs and their degree of conservation. The array has
+        three columns: 'query', 'target', and 'degree', where 'query' and 'target' are the gene
+        names, and 'degree' is the degree of conservation, which can be either 1 or 2.
+    """
+    genes1 = np.intersect1d(genes1, query.var.index)
+    genes2 = np.intersect1d(genes2, target.var.index)
+    genes1_in_table = np.intersect1d(genes1, orthology.index)
+    genes2_in_table = np.intersect1d(genes2, orthology.columns)
+
+    connections = []
+
+    _qo, _to = np.where(orthology.loc[genes1_in_table][genes2_in_table] == 2)
+    for q, t in zip(orthology.index[_qo], orthology.columns[_to]):
+        connections.append([q, t, "2"])
+
+    _qo, _to = np.where(orthology.loc[genes1_in_table][genes2_in_table] == 1)
+    for q, t in zip(orthology.index[_qo], orthology.columns[_to]):
+        connections.append([q, t, "1"])
+        
+    return np.array(connections)
