@@ -14,20 +14,19 @@ def _post_query_revigo(go_list):
         "measure": "SIMREL",
         "goList": submission,
     }
-    r = requests.post("http://revigo.irb.hr/StartJob.aspx", data=payload)
+    r = requests.post("http://revigo.irb.hr/StartJob", data=payload)
 
-    jobid = r.json()["jobid"]
+    jobid = r.json()['jobid']
 
     # Check job status
     running = 1
     while running != 0:
-        r = requests.post(
-            "http://revigo.irb.hr/QueryJob.aspx",
-            data={"jobid": jobid, "type": "jstatus"},
-        )
-        running = r.json()["running"]
+        r = requests.get(f"http://revigo.irb.hr/QueryJob?jobid={jobid}&type=jstatus")
+        running = r.json()['running']
         time.sleep(1)
-    return jobid
+
+    # Fetch results
+    r = requests.get("http://revigo.irb.hr/QueryJob", data={'jobid':jobid, 'namespace':'1', 'type':'table'})
 
 
 def _fetch_responses(jobid, namespaces=["1"], response_types=["RTreeMap"]):
