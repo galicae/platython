@@ -24,9 +24,7 @@ def _post_query_revigo(go_list):
         r = requests.get(f"http://revigo.irb.hr/QueryJob?jobid={jobid}&type=jstatus")
         running = r.json()['running']
         time.sleep(1)
-
-    # Fetch results
-    r = requests.get("http://revigo.irb.hr/QueryJob", data={'jobid':jobid, 'namespace':'1', 'type':'table'})
+    return jobid
 
 
 def _fetch_responses(jobid, namespaces=["1"], response_types=["RTreeMap"]):
@@ -34,11 +32,8 @@ def _fetch_responses(jobid, namespaces=["1"], response_types=["RTreeMap"]):
     responses = {}
     for namespace in namespaces:
         for response_type in response_types:
-            r = requests.post(
-                "http://revigo.irb.hr/QueryJob.aspx",
-                data={"jobid": jobid, "namespace": namespace, "type": response_type},
-            )
-            responses[(namespace, response_type)] = r
+            r = requests.post(f"http://revigo.irb.hr/QueryJob?jobid={jobid}&namespace={namespace}&type={response_type}"),
+            responses[(namespace, response_type)] = r[0]
 
     return responses
 
