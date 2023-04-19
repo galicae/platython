@@ -686,7 +686,7 @@ def highlighted_dimplot(
         plt.savefig(save)
 
 
-def plot_overview(to_plot, celltype_from, celltype_to, config):
+def plot_overview(to_plot, celltype_from, celltype_to, save=None):
     figwidth = int(to_plot.shape[0] / to_plot.shape[1] * 20)
     figheight = 20
     y = np.where(to_plot.columns == celltype_from)[0][0]
@@ -700,4 +700,5 @@ def plot_overview(to_plot, celltype_from, celltype_to, config):
     ax.hlines(y + 0.5, 0, x, colors="red", linestyles="dashed")
     ymax = to_plot.shape[1]
     ax.vlines(x + 0.5, y + 1, ymax, colors="red", linestyles="dashed")
-    plt.savefig(config["output_directory"] + "/figures/overview.png")
+    if save is not None:
+        plt.savefig(save)
