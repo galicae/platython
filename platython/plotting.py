@@ -3,8 +3,10 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 from matplotlib import colors
 import matplotlib.cm as cm
-from matplotlib.patches import Patch
 import matplotlib.patches as mpatches
+from matplotlib.patches import Patch
+from matplotlib.patches import Rectangle
+from matplotlib.patches import Circle
 from matplotlib.lines import Line2D
 from matplotlib.colors import LinearSegmentedColormap
 from mpl_toolkits.axes_grid1 import make_axes_locatable
@@ -14,6 +16,7 @@ import pandas as pd
 from pandas.api.types import is_categorical_dtype
 
 import numpy as np
+from scipy.stats import gaussian_kde
 
 import scanpy as sc
 from scanpy.plotting import _utils
@@ -599,7 +602,9 @@ def domino_plot(
     plt.colorbar(sm, cax=cax)
 
 
-def map_fine_to_coarse(sm, species, fine, coarse, plot=sc.pl.umap, include_coarse=False):
+def map_fine_to_coarse(
+    sm, species, fine, coarse, plot=sc.pl.umap, include_coarse=False
+):
     fine_to_coarse = (
         sm.sams[species]
         .adata.obs[[fine, coarse]]
@@ -617,7 +622,82 @@ def map_fine_to_coarse(sm, species, fine, coarse, plot=sc.pl.umap, include_coars
     )
     handles = [Patch(facecolor=lut[name]) for name in lut]
     if include_coarse:
-        fine_to_coarse[fine] = species + "_" + fine_to_coarse[coarse].astype(str) + "_" + fine_to_coarse[fine].astype(str)
+        fine_to_coarse[fine] = (
+            species
+            + "_"
+            + fine_to_coarse[coarse].astype(str)
+            + "_"
+            + fine_to_coarse[fine].astype(str)
+        )
     else:
         fine_to_coarse[fine] = species + "_" + fine_to_coarse[fine].astype(str)
     return fine_to_coarse, lut, handles
+
+
+# from https://stackoverflow.com/a/60185876
+def find_center(coords):
+    kernel = gaussian_kde(coords.T)
+    min_x, min_y = np.min(coords, axis=0)
+    max_x, max_y = np.max(coords, axis=0)
+    grid_xs, grid_ys = np.mgrid[min_x:max_x:50j, min_y:max_y:50j]
+    positions = np.vstack(
+        [grid_xs.ravel(), grid_ys.ravel()]
+    )  # 2-dim array with X, Y-coordinates from xs, ys
+    Z = np.reshape(kernel(positions).T, grid_xs.shape)  # get densities
+
+    idx = np.unravel_index(np.argmax(Z), Z.shape)
+    return grid_xs[idx], grid_ys[idx]
+
+
+def highlighted_dimplot(
+    sm,
+    species,
+    clustering,
+    cluster,
+    embedding="X_umap",
+    highlight="red",
+    figsize=(10, 10),
+    save=None,
+):
+    adata = sm.sams[species].adata
+    cluster_cells = adata.obs[clustering] == cluster.replace(species + "_", "")
+    coords = adata.obsm[embedding][cluster_cells]
+    cx, cy = find_center(coords)
+    radius = np.mean(np.std(coords, axis=0))
+    if radius < 0.5:
+        radius = 0.5
+    elif radius > 2:
+        radius = 2
+    fig, ax = plt.subplots(figsize=figsize)
+    g = sc.pl.embedding(
+        adata,
+        basis=embedding,
+        color=clustering,
+        legend_loc="on data",
+        ax=ax,
+        show=False,
+        title=species,
+    )
+    g.axes.add_patch(
+        Circle((cx, cy), radius, linewidth=3, facecolor="none", edgecolor=highlight)
+    )
+    g.set_title(species)
+    if save is not None:
+        plt.savefig(save)
+
+
+def plot_overview(to_plot, celltype_from, celltype_to, config):
+    figwidth = int(to_plot.shape[0] / to_plot.shape[1] * 20)
+    figheight = 20
+    y = np.where(to_plot.columns == celltype_from)[0][0]
+    x = np.where(to_plot.index == celltype_to)[0][0]
+
+    fig, ax = plt.subplots(figsize=(figwidth, figheight))
+    g = sns.heatmap(to_plot.T, ax=ax, cmap="mako")
+
+    ax = g.axes
+    ax.add_patch(Rectangle((x, y), 1, 1, fill=False, edgecolor="red", lw=3))
+    ax.hlines(y + 0.5, 0, x, colors="red", linestyles="dashed")
+    ymax = to_plot.shape[1]
+    ax.vlines(x + 0.5, y + 1, ymax, colors="red", linestyles="dashed")
+    plt.savefig(config["output_directory"] + "/figures/overview.png")
