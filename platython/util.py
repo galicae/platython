@@ -113,6 +113,10 @@ def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):
 def highlight_cluster(clusters, cluster, bg="black", hl="red"):
     clust_col = [bg] * len(clusters)
     if cluster is None or cluster == "":
+        print("Invalid cluster name; returning background color.")
+        return clust_col
+    if cluster not in clusters:
+        print("Cluster not found; returning background color.")
         return clust_col
     highlight = np.where(clusters == cluster)[0][0]
     clust_col[highlight] = hl
