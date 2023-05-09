@@ -226,20 +226,29 @@ def get_dot_color(
     return query_avg_expr, target_avg_expr
 
 
-def plot_dot_legend(dot_legend):
+def plot_dot_legend(
+    dot_legend,
+    size_exponent=1.5,
+    dot_size=200,
+):
     """Create the dotplot legend, explaining dot size.
 
     Parameters
     ----------
     dot_legend : matplotlib `axis`
         The subplot of the grid that contains the dotplot legend.
+    size_exponent : float, optional
+        The exponent to raise the fraction of cells in a group to, to get the dot size. The default
+        is 1.5.
+    dot_size : int, optional
+        The size of the largest dot. The default is 200.
     """
     dot_legend.axis("equal")
     xticks = np.arange(5)
     dot_legend.scatter(
         xticks,
         np.zeros(5),
-        s=np.arange(0.2, 1.1, 0.2) ** 1.5 * 200,
+        s=np.arange(0.2, 1.1, 0.2) ** size_exponent * dot_size,
         c="gray",
         edgecolors="black",
     )
