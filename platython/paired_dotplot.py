@@ -239,7 +239,7 @@ def plot_dot_legend(dot_legend):
     dot_legend.scatter(
         xticks,
         np.zeros(5),
-        s=np.arange(0.2, 1.1, 0.2) * 200,
+        s=np.arange(0.2, 1.1, 0.2) ** 1.5 * 200,
         c="gray",
         edgecolors="black",
     )
@@ -285,7 +285,7 @@ def make_dotplot(
         df_avg["row"],
         df_avg["column"],
         c=color,
-        s=df_perc["value"] * 200,
+        s=df_perc["value"],
         edgecolors="black",
     )
     ax.axis("equal")
