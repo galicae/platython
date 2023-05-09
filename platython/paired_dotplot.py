@@ -1,4 +1,3 @@
-import pandas as pd
 import numpy as np
 from numpy.random import default_rng
 
@@ -14,7 +13,15 @@ from platython import cluster as pc
 from platython import plotting
 
 
-def prepare_dotplot(avg_expr, perc_expr, cmap="magma_r", vmin=0, vmax=None):
+def prepare_dotplot(
+    avg_expr,
+    perc_expr,
+    cmap="magma_r",
+    vmin=0,
+    vmax=None,
+    size_exponent=1.5,
+    dot_size=200,
+):
     """Pivots average expression and percent expressed tables to make them dotplot-friendly.
 
     Parameters
@@ -31,6 +38,8 @@ def prepare_dotplot(avg_expr, perc_expr, cmap="magma_r", vmin=0, vmax=None):
     vmax : _type_, optional
         Maximum average expression value to show, by default None (defaults to maximum average expr.
         value).
+    size_exponent : float, optional
+        Dot size is computed as fraction ** size_exponent * dot_size. By default 1.5.
 
     Returns
     -------
@@ -50,6 +59,7 @@ def prepare_dotplot(avg_expr, perc_expr, cmap="magma_r", vmin=0, vmax=None):
 
     df_perc_expr = perc_expr.reset_index().melt("index")
     df_perc_expr.columns = ["row", "column", "value"]
+    df_perc_expr["value"] = df_perc_expr["value"] ** size_exponent * dot_size
     return df_avg_expr, df_perc_expr, color
 
 
@@ -63,7 +73,8 @@ def label_pos(display_coords, key, side="left"):
     key : str
         The label to retrieve; a gene name.
     side : str, optional
-        One of "left" or "right"; depending on orientation will return the leftmost or rightmost position of the label. By default "left"
+        One of "left" or "right"; depending on orientation will return the leftmost or rightmost
+        position of the label. By default "left"
 
     Returns
     -------
@@ -130,7 +141,9 @@ def feature_colors(components, query_G, seed=42):
     rng = default_rng(seed)
     no_comps = len(comp[freq > 1])
     if no_comps < 102:
-        pick_colors = rng.choice(len(plotting.godsnot_102), size=no_comps, replace=False)
+        pick_colors = rng.choice(
+            len(plotting.godsnot_102), size=no_comps, replace=False
+        )
     else:
         pick_colors = rng.choice(len(plotting.godsnot_102), size=no_comps, replace=True)
     godsnot_keep = {}
@@ -297,16 +310,16 @@ def add_connections(
     right = fig.get_axes()[1]
 
     left_labels = {}
-    for l in left.get_yticklabels():
-        bbox = l.get_window_extent()
+    for label in left.get_yticklabels():
+        bbox = label.get_window_extent()
         coords = fig.transFigure.inverted().transform(bbox)
-        left_labels[l.get_text()] = coords + label_offset
+        left_labels[label.get_text()] = coords + label_offset
 
     right_labels = {}
-    for l in right.get_yticklabels():
-        bbox = l.get_window_extent()
+    for label in right.get_yticklabels():
+        bbox = label.get_window_extent()
         coords = fig.transFigure.inverted().transform(bbox)
-        right_labels[l.get_text()] = coords - label_offset
+        right_labels[label.get_text()] = coords - label_offset
 
     query_index = {g: i for i, g in enumerate(query_gene_names)}
     for c in connections:
