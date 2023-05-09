@@ -440,6 +440,12 @@ def dotplot(
     query_comp_color = query_comp_color[query_order]
     target_genes = target_genes[target_order]
     target_comp_color = target_comp_color[target_order]
+    # don't forget to reorder the genes and colors according to the optimal order.
+    # Thanks to Phil for helping me figure this out and debug it!
+    query_avg_expr = query_avg_expr.iloc[:, query_order]
+    target_avg_expr = target_avg_expr.iloc[:, target_order]
+    query_perc_expr = query_perc_expr.iloc[:, query_order]
+    target_perc_expr = target_perc_expr.iloc[:, target_order]
 
     if len(target_genes) > 0 and len(query_genes) > 0:
         _plot_dotplot(
