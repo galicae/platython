@@ -1,7 +1,7 @@
 import datetime
 import numpy as np
 import pandas as pd
-import matplotlib as mpl
+from matplotlib import colors
 from matplotlib import cm
 
 import scanpy as sc
@@ -81,7 +81,7 @@ def map_to_colormap(x, cmap="magma_r", vmin=0, vmax=None):
     """
     if vmax is None:
         vmax = np.max(x)
-    norm = mpl.colors.Normalize(vmin=vmin, vmax=vmax)
+    norm = colors.Normalize(vmin=vmin, vmax=vmax)
     m = cm.ScalarMappable(norm=norm, cmap=cmap)
     return m.to_rgba(x)
 
@@ -261,12 +261,7 @@ def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
         Normalization object for mapping values to colormap range.
     """
     from matplotlib.colors import Normalize
-
-    try:
-        from matplotlib.colors import TwoSlopeNorm as DivNorm
-    except ImportError:
-        # matplotlib<3.2
-        from matplotlib.colors import DivergingNorm as DivNorm
+    from matplotlib.colors import TwoSlopeNorm as DivNorm
 
     if norm is not None:
         if (vmin is not None) or (vmax is not None) or (vcenter is not None):
@@ -467,10 +462,6 @@ def cell_cycle_score(
     """
     adata.var[desc].fillna("-", inplace=True)
     adata.var[gene_name].fillna("-", inplace=True)
-    g2m = adata.var[adata.var[gene_name].str.contains(g2m_names, case=False)][
-        gene_id
-    ].values
-    s = adata.var[adata.var[gene_name].str.contains(s_names, case=False)][
-        gene_id
-    ].values
-    sc.tl.score_genes_cell_cycle(adata, s, g2m)
+    g2m = adata.var[adata.var[gene_name].str.contains(g2m_names, case=False)][gene_id].values
+    s = adata.var[adata.var[gene_name].str.contains(s_names, case=False)][gene_id].values
+    sc.tl.score_genes_cell_cycle(adata, s_genes=s, g2m_genes=g2m)
