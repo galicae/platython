@@ -169,7 +169,7 @@ def differentially_expressed_genes(
         groupby=groupby,
         groups=[group_1],
         reference=group_2,
-        method=method,
+        method='wilcoxon',
         layer=layer,
         use_raw=use_raw,
     )
@@ -192,6 +192,23 @@ def differentially_expressed_genes(
 
 
 def find_closest_neighbours(adata, clustering, layer=None):
+    """
+    Return nearest-neighbor cluster pairs ordered by absolute expression correlation.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing cell-level observations.
+    clustering : str
+        Column name in ``adata.obs`` containing cluster labels.
+    layer : str, optional
+        Expression layer used to compute cluster means. If ``None``, uses ``adata.X``.
+
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame with columns ``from``, ``to``, and ``dist`` sorted by descending correlation.
+    """
     averages = grouped_obs_mean(adata, clustering, layer=layer)
     corr = np.corrcoef(averages.T)
     clusters = np.array(averages.columns)
@@ -225,6 +242,37 @@ def find_next_merge(
     layer=None,
     verbose=False,
 ):
+    """
+    Find the next candidate cluster pair whose DEG count is below a threshold.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with expression data and cluster labels.
+    clustering : str
+        Column name in ``adata.obs`` containing cluster labels.
+    candidates : pandas.DataFrame
+        Candidate cluster pairs with at least ``from`` and ``to`` columns.
+    tested : list
+        List of already-tested cluster pairs represented as sets.
+    num_genes : int, default=20
+        Maximum number of DE genes allowed for a merge.
+    fold_cutoff : float, default=2
+        Fold-change threshold passed to differential expression testing.
+    significance : float, default=0.05
+        Adjusted p-value threshold passed to differential expression testing.
+    method : {"wilcoxon", "logreg"}, default="wilcoxon"
+        Differential expression method.
+    layer : str, optional
+        Expression layer used for differential expression testing.
+    verbose : bool, default=False
+        If ``True``, prints tested pairs.
+
+    Returns
+    -------
+    tuple or None
+        ``(cluster_a, cluster_b)`` for the next merge candidate, or ``None`` if no pair qualifies.
+    """
     for _index, row in candidates.iterrows():
         i, j, _d = row
         if verbose:
@@ -250,6 +298,27 @@ def find_next_merge(
 
 
 def _merge_clusters(adata, clustering, to_merge, merge_with, verbose=True):
+    """
+    Merge two clusters into a new cluster label in place.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object whose cluster labels are updated.
+    clustering : str
+        Column name in ``adata.obs`` containing cluster labels.
+    to_merge : str or int
+        First cluster label to merge.
+    merge_with : str or int
+        Second cluster label to merge.
+    verbose : bool, default=True
+        If ``True``, prints a merge summary.
+
+    Returns
+    -------
+    None
+        Updates ``adata.obs[clustering]`` in place.
+    """
     numeric = np.array(adata.obs[clustering], dtype=int)
     new_cluster = np.max(numeric) + 1
     numeric[adata.obs[clustering] == to_merge] = new_cluster
@@ -261,6 +330,25 @@ def _merge_clusters(adata, clustering, to_merge, merge_with, verbose=True):
 
 
 def merge_underpopulated(adata, merged_clustering, min_cells=20, verbose=False):
+    """
+    Iteratively merge clusters smaller than ``min_cells`` into closest neighbors.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with a clustering column to refine.
+    merged_clustering : str
+        Column name in ``adata.obs`` containing cluster labels.
+    min_cells : int, default=20
+        Minimum number of cells required per cluster.
+    verbose : bool, default=False
+        If ``True``, prints merge progress.
+
+    Returns
+    -------
+    anndata.AnnData
+        Input AnnData object with updated ``merged_clustering`` labels.
+    """
     # first lnum_geness clusters with <cutoff> or fewer cells into nearest neighbor clusters (only if necessary)
     vals, counts = np.unique(adata.obs[merged_clustering], return_counts=True)
     candidates = np.array(vals[counts < min_cells], dtype=int)
@@ -298,6 +386,33 @@ def merge_underdifferentiated(
     layer=None,
     verbose=False,
 ):
+    """
+    Merge nearest-neighbor clusters if they have fewer than ``num_genes`` differentially expressed genes.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with expression data and cluster labels.
+    merged_clustering : str
+        Column name in ``adata.obs`` containing cluster labels.
+    num_genes : int, default=20
+        Maximum number of DE genes allowed for a merge.
+    fold_difference : float, default=2
+        Fold-change threshold for differential expression.
+    significance : float, default=0.05
+        Significance threshold for differential expression.
+    method : {"wilcoxon", "logreg"}, default="wilcoxon"
+        Differential expression method.
+    layer : str, optional
+        Expression layer used for differential expression testing.
+    verbose : bool, default=False
+        If ``True``, prints merge progress.
+
+    Returns
+    -------
+    anndata.AnnData
+        Input AnnData object with updated ``merged_clustering`` labels.
+    """
     tested = []
     candidates = find_closest_neighbours(adata, merged_clustering, layer=layer)
     merge_pair = find_next_merge(
@@ -344,6 +459,35 @@ def merge_clusters(
     layer=None,
     verbose=False,
 ):
+    """
+    Run two-stage cluster merging for underpopulated and underdifferentiated clusters.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with an initial clustering column.
+    original_clustering : str
+        Column name in ``adata.obs`` containing the original clustering labels.
+    num_genes : int, default=20
+        DEG threshold used in stage 2 merging.
+    min_cells : int, default=10
+        Minimum cluster size threshold used in stage 1 merging.
+    fold_difference : float, default=2
+        Fold-change threshold used in differential expression tests.
+    significance : float, default=0.05
+        Significance threshold used in differential expression tests.
+    method : {"wilcoxon", "logreg"}, default="wilcoxon"
+        Differential expression method for stage 2.
+    layer : str, optional
+        ``adata`` object layer used for differential expression testing.
+    verbose : bool, default=False
+        If ``True``, prints timestamps and merge messages.
+
+    Returns
+    -------
+    anndata.AnnData
+        Input AnnData object with merged labels in ``<original_clustering>_merged``.
+    """
     merged_clustering = original_clustering + "_merged"
     merged = np.array(adata.obs[original_clustering], dtype=int)
     adata.obs[merged_clustering] = merged

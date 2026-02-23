@@ -3,6 +3,7 @@ import numpy as np
 
 
 def get_mtdna(rencken_loc, k1m_mito_loc, bonus_mtdna_loc):
+    """Collect mitochondrial gene candidates from multiple annotation sources. This function is very specific to the Platynereis dataset and the annotation files we have"""
     # query Simone's list
     tmp = pd.read_csv(rencken_loc, sep="\t")
     rencken_genes = tmp[["features", "BLAST_result_details"]]
@@ -26,6 +27,7 @@ def get_mtdna(rencken_loc, k1m_mito_loc, bonus_mtdna_loc):
 
 
 def get_rrna(rencken_loc):
+    """Extract ribosomal RNA-like genes from the Rencken annotation table. This function is very specific to the Platynereis dataset and the annotation files we have."""
     tmp = pd.read_csv(rencken_loc, sep="\t")
     rencken_genes = tmp[["features", "BLAST_result_details"]]
     is_ribo = rencken_genes["BLAST_result_details"].str.contains("RNA")
@@ -33,6 +35,7 @@ def get_rrna(rencken_loc):
 
 
 def add_percent_mtdna(adata, mito):
+    """Annotate mitochondrial genes and compute per-cell mitochondrial read fraction."""
     # find which genes in the object are mitochondrial and add them as a slot
     _overlap, mito_genes, _mito_expressed = np.intersect1d(
         adata.var.index, mito, return_indices=True
@@ -48,6 +51,7 @@ def add_percent_mtdna(adata, mito):
 
 
 def add_percent_rrna(adata, ribo):
+    """Annotate ribosomal genes and compute per-cell ribosomal read fraction."""
     # find which genes in the object are ribosomal and add them as a slot
     _overlap, ribo_genes, _ribo_expressed = np.intersect1d(
         adata.var.index, ribo, return_indices=True
@@ -63,6 +67,7 @@ def add_percent_rrna(adata, ribo):
 
 
 def add_percent_good_genes(adata):
+    """Mark non-mito/non-ribo genes and compute their per-cell abundance fraction."""
     # mark non-ribo/mtdna genes as "good"
     adata.var["good_genes"] = ~(adata.var["mito"] | adata.var["ribo"])
 
@@ -109,6 +114,7 @@ def get_LUT(lut_loc):
 
 
 def add_annotation(adata, lut_loc):
+    """Join lookup-table annotations and build a human-readable gene name column."""
     LUT = get_LUT(lut_loc)
     adata.var = adata.var.join(LUT)
     isnan = adata.var["emapper_name"].isnull()
@@ -138,6 +144,7 @@ def add_annotation(adata, lut_loc):
 
 
 def add_manual_annotation(adata, google_docs):
+    """Overlay manual marker annotations from a Google Sheets spreadsheet onto `adata.var['annot']`."""
     markers = pd.read_csv(google_docs)
     markers = markers[~markers["pdum-v2.1"].isna()]
 
@@ -146,12 +153,12 @@ def add_manual_annotation(adata, google_docs):
     emapper = (
         adata.var.loc[markers["pdum-v2.1"]]["name"]
         .astype(str)
-        .replace(np.NaN, "")
+        .replace(np.nan, "")
         .values
     )
     markers["annot"] = emapper + " (" + markers["gene"] + ")"
 
-    adata.var["annot"] = adata.var["name"].astype(str).replace(np.NaN, "")
+    adata.var["annot"] = adata.var["name"].astype(str).replace(np.nan, "")
     tmp = markers[["pdum-v2.1", "annot"]]
     tmp.set_index("pdum-v2.1", inplace=True)
     tmp = tmp[~tmp.index.duplicated()]
@@ -160,6 +167,7 @@ def add_manual_annotation(adata, google_docs):
 
 
 def add_mito_ribo(adata):
+    """Infer mito/ribo genes from prefixes and compute per-cell fractions for each. This is very specific to the Platynereis dataset and the annotation files we have."""
     mitochondrial = adata.var["gene_ids"].str.startswith("gene-")
     adata.var["mito"] = mitochondrial
     ribosomal = adata.var["gene_ids"].str.startswith("rna-")

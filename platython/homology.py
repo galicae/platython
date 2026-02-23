@@ -21,28 +21,38 @@ def _keep_level(OGs, level="Metazoa"):
     Returns
     -------
     str
-        the orthogroup that contains the selected orthology level.
+        The orthogroup containing the selected orthology level.
+        Returns ``None`` if no orthogroup matches.
     """
     for orthogroup in OGs:
         if level in orthogroup:
             return orthogroup
-        
+
+
 def extract_OG_at_level(adata, eggNOG_OGs="eggNOG_OGs", level="Metazoa"):
     """
-    Extract orthogroups at a specific level from a DataFrame and add that as a new column.
+    Extract orthogroups at a specific level and add them to ``adata.var``.
 
     Parameters
     ----------
     adata : anndata.AnnData
-        An AnnData object containing orthogroups as columns.
-    level : str
-        The level to filter by. Default is "Metazoa".
+        AnnData object containing orthogroup annotations in ``adata.var``.
+    eggNOG_OGs : str, default="eggNOG_OGs"
+        Column in ``adata.var`` containing eggNOG orthogroup annotations.
+    level : str, default="Metazoa"
+        Orthology level to extract.
 
     Returns
     -------
     None
+        Writes extracted orthogroups to ``adata.var[level.lower() + '_og']``.
     """
-    adata.var[level.lower()+"_og"] = adata.var[eggNOG_OGs].fillna("-").str.split(",").apply(lambda x: _keep_level(x, level=level))
+    adata.var[level.lower() + "_og"] = (
+        adata.var[eggNOG_OGs]
+        .fillna("-")
+        .str.split(",")
+        .apply(lambda x: _keep_level(x, level=level))
+    )
 
 def collapse_by_OG(adata, eggnog_OGs="eggNOG_OGs", level="Metazoa"):
     """
@@ -60,6 +70,12 @@ def collapse_by_OG(adata, eggnog_OGs="eggNOG_OGs", level="Metazoa"):
     level : str, optional
         The orthology level to use for the collapsing, by default "Metazoa". It is recommended to
         use the most specific level available.
+
+    Returns
+    -------
+    None
+        Stores collapsed orthogroup counts in ``adata.obsm['orthogroups']`` and orthogroup names
+        in ``adata.uns[level.lower() + '_og']``.
     """
     extract_OG_at_level(adata, eggNOG_OGs=eggnog_OGs, level=level)
     N = adata.shape[0]

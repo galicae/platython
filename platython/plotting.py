@@ -222,6 +222,21 @@ def diagnostics_hists(obj_list, obj_names):
 
 
 def diagnostics_scatters(obj_list, obj_names):
+    """
+    Plot QC scatter and KDE diagnostics for multiple AnnData objects.
+
+    Parameters
+    ----------
+    obj_list : list
+        List of AnnData objects to visualize.
+    obj_names : list
+        Labels corresponding to ``obj_list``.
+
+    Returns
+    -------
+    None
+        Draws a 2x2 diagnostic figure.
+    """
     fig, ax = plt.subplots(ncols=2, nrows=2)
     fig.set_size_inches(10, 10)
     for i, obj in enumerate(obj_list):
@@ -297,6 +312,23 @@ def _color_vector(
 
 
 def _get_palette(adata, values_key: str, palette=None):
+    """
+    Return category-to-color mapping for a categorical observation key.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing observation annotations.
+    values_key : str
+        Observation key to map colors for.
+    palette : sequence or dict, optional
+        Custom palette forwarded to Scanpy color utilities.
+
+    Returns
+    -------
+    dict
+        Mapping from category labels to color codes.
+    """
     color_key = f"{values_key}_colors"
     values = pd.Categorical(adata.obs[values_key])
     if palette:
@@ -344,6 +376,23 @@ def _get_color_source_vector(
 
 
 def get_color(adata, value_to_plot, palette):
+    """
+    Extract color values and plotting order for expression-based scatter plots.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing values to visualize.
+    value_to_plot : str
+        Observation or feature key used as color source.
+    palette : matplotlib colormap or palette
+        Palette used to map values to colors.
+
+    Returns
+    -------
+    tuple
+        ``(color_source_vector, color_vector, order)`` for plotting.
+    """
     color_source_vector = _get_color_source_vector(adata, value_to_plot)
 
     color_vector, _categorical = _color_vector(
@@ -436,6 +485,29 @@ def print_dotplot(
     gene_symbols="emapper",
     results_per_page=80,
 ):
+    """
+    Render marker genes as paginated Scanpy dotplots.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object to plot.
+    marker_names : list
+        List of marker-name arrays to concatenate.
+    prefix : str
+        Filename prefix for saved pages.
+    groupby : str, default="leiden"
+        Observation key defining groups.
+    gene_symbols : str, default="emapper"
+        Column in ``adata.var`` used for gene display names.
+    results_per_page : int, default=80
+        Number of marker genes per output page.
+
+    Returns
+    -------
+    None
+        Saves dotplot pages via Scanpy.
+    """
     markers = np.concatenate(marker_names)
     num_markers = [len(m) for m in marker_names]
     for i in range(np.sum(num_markers) // results_per_page):
@@ -459,6 +531,27 @@ def print_dotplot(
 
 # a function to pick the genes that have a name in the top X differentially expressed genes
 def named_genes_clust(adata, cluster, top=500, var_name="annot", slot="rank_genes_groups"):
+    """
+    Return annotated top-ranked marker genes for a selected cluster.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with marker results in ``adata.uns``.
+    cluster : str
+        Cluster key to extract markers for.
+    top : int, default=500
+        Number of top ranked genes to inspect.
+    var_name : str, default="annot"
+        Annotation column in ``adata.var`` used for filtering/output.
+    slot : str, default="rank_genes_groups"
+        Key in ``adata.uns`` containing differential-expression results.
+
+    Returns
+    -------
+    pandas.Series
+        Filtered annotation values for named marker genes.
+    """
     top_genes = pd.DataFrame(adata.uns[slot]["names"]).loc[:, cluster][
         :top
     ]
@@ -470,6 +563,30 @@ def named_genes_clust(adata, cluster, top=500, var_name="annot", slot="rank_gene
 def cluster_small_multiples(
     adata, clust_key, size=60, frameon=False, legend_loc=None, **kwargs
 ):
+    """
+    Plot multiple small UMAPs with one highlighted cluster per panel. Useful for presentation
+    slides, when you want to show which cluster the dotplots are coming from.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with UMAP coordinates and cluster labels.
+    clust_key : str
+        Observation key containing cluster categories.
+    size : float, default=60
+        Marker size in UMAP plots.
+    frameon : bool, default=False
+        Whether to draw axis frame.
+    legend_loc : str, optional
+        Legend location forwarded to Scanpy.
+    **kwargs
+        Additional keyword arguments passed to ``sc.pl.umap``.
+
+    Returns
+    -------
+    None
+        Draws UMAP panels through Scanpy plotting.
+    """
     tmp = adata.copy()
 
     for i, clust in enumerate(adata.obs[clust_key].cat.categories):
@@ -488,6 +605,27 @@ def cluster_small_multiples(
 
 
 def plot_cluster_composition(adata, cluster, batch, batch_labels=None, figsize=None):
+    """
+    Plot stacked batch composition for each cluster.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing cluster and batch annotations.
+    cluster : str
+        Observation key containing cluster labels.
+    batch : str
+        Observation key containing batch labels.
+    batch_labels : list, optional
+        Display labels for batch categories.
+    figsize : tuple, optional
+        Figure size. If ``None``, inferred from number of clusters.
+
+    Returns
+    -------
+    None
+        Draws a stacked bar chart.
+    """
     count_series = adata.obs.groupby([cluster, batch]).size()
     new_df = count_series.to_frame(name="size").reset_index()
     constitution = new_df.pivot(index=cluster, columns=batch)["size"]
@@ -523,6 +661,35 @@ def domino_plot(
     log=True,
     figsize=(15, 5),
 ):
+    """
+    Draw per-cluster bars of abundance and expression prevalence for one gene.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing expression data and group labels.
+    gene : str
+        Gene identifier present in ``adata.var``.
+    layer : str, optional
+        Expression layer used for mean-expression calculation.
+    palette : matplotlib colormap, default=matplotlib.cm.magma_r
+        Colormap used to encode average expression.
+    group_by : str, default="leiden"
+        Observation key used for grouping cells.
+    title : str, default="annot"
+        Column in ``adata.var`` used for plot title lookup.
+    width : float, default=0.6
+        Width of each cluster bar.
+    log : bool, default=True
+        If ``True``, log2-transform bar heights.
+    figsize : tuple, default=(15, 5)
+        Figure size.
+
+    Returns
+    -------
+    None
+        Draws the domino-style plot and colorbar.
+    """
     avg_exp = pc.grouped_obs_mean(adata, group_by, layer=layer)
     avg_exp_color = pu.map_array_to_color(avg_exp.loc[gene], palette)
     cluster_color = {cluster: avg_exp_color[i] for i, cluster in enumerate(avg_exp.columns)}
@@ -584,6 +751,29 @@ def domino_plot(
 def map_fine_to_coarse(
     sm, species, fine, coarse, plot=sc.pl.umap, include_coarse=False
 ):
+    """
+    Map fine labels to coarse labels and prepare legend helpers.
+
+    Parameters
+    ----------
+    sm : object
+        Object exposing ``sams[species].adata``.
+    species : str
+        Species key used to select data from ``sm.sams``.
+    fine : str
+        Observation key containing fine labels.
+    coarse : str
+        Observation key containing coarse labels.
+    plot : callable, default=sc.pl.umap
+        Plotting function used to display coarse labels.
+    include_coarse : bool, default=False
+        If ``True``, include coarse labels in composed fine identifiers.
+
+    Returns
+    -------
+    tuple
+        ``(fine_to_coarse, lut, handles)`` for downstream plotting and legends.
+    """
     fine_to_coarse = (
         sm.sams[species]
         .adata.obs[[fine, coarse]]
@@ -614,6 +804,25 @@ def map_fine_to_coarse(
 
 
 def plot_overview(to_plot, celltype_from, celltype_to, save=None):
+    """
+    Plot heatmap overview and highlight a selected source-target pair.
+
+    Parameters
+    ----------
+    to_plot : pandas.DataFrame
+        Matrix to visualize, with target labels in rows and source labels in columns.
+    celltype_from : str
+        Source label to highlight.
+    celltype_to : str
+        Target label to highlight.
+    save : str, optional
+        Output file path. If provided, saves the figure.
+
+    Returns
+    -------
+    None
+        Draws the heatmap and optional highlight guides.
+    """
     figwidth = int(to_plot.shape[0] / to_plot.shape[1] * 20)
     figheight = 20
     y = np.where(to_plot.columns == celltype_from)[0][0]

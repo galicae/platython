@@ -15,6 +15,27 @@ warnings.filterwarnings("ignore", category=NumbaPerformanceWarning)
 
 
 def cluster_pipeline(adata, n_comps, clust_res, k, cluster_key="leiden"):
+    """
+    Run normalization, Harmony integration, and Leiden clustering.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with raw counts in ``adata.layers['counts']`` and size factors in ``adata.obs``.
+    n_comps : int
+        Number of principal components.
+    clust_res : float
+        Leiden resolution parameter.
+    k : int
+        Number of neighbors for graph construction.
+    cluster_key : str, default="leiden"
+        Output column name for cluster assignments in ``adata.obs``.
+
+    Returns
+    -------
+    None
+        Updates ``adata`` in place with processed representations and cluster labels.
+    """
     adata.X = adata.layers["counts"].copy()
 
     # Normalize adata
@@ -38,6 +59,21 @@ def cluster_pipeline(adata, n_comps, clust_res, k, cluster_key="leiden"):
 
 
 def cluster_to_jaccard(goal, prediction):
+    """
+    Compute pairwise Jaccard similarities between reference and predicted clusters.
+
+    Parameters
+    ----------
+    goal : array-like
+        Reference cluster labels.
+    prediction : array-like
+        Predicted cluster labels.
+
+    Returns
+    -------
+    numpy.ndarray
+        Matrix of Jaccard scores with shape ``(n_goal_clusters, n_pred_clusters)``.
+    """
     true_length = len(np.unique(goal))
     pred_length = len(np.unique(prediction))
     tabulated = np.zeros((true_length, pred_length))
@@ -64,6 +100,33 @@ def calculate_stability(
     replicates=20,
     fraction=0.8,
 ):
+    """
+    Quantify per-cluster stability by reclustering stratified subsamples. Inspired by @crazyhottommy (https://github.com/crazyhottommy/scclusteval).
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with baseline clusters in ``adata.obs[clust_key]``.
+    n_comps : int
+        Number of principal components forwarded to ``pipeline_func``.
+    clust_res : float
+        Clustering resolution forwarded to ``pipeline_func``.
+    k : int
+        Number of neighbors forwarded to ``pipeline_func``.
+    clust_key : str, default="leiden"
+        Observation key for baseline clusters.
+    pipeline_func : callable, default=cluster_pipeline
+        Function used to recluster each subsample.
+    replicates : int, default=20
+        Number of bootstrap-like reclustering runs.
+    fraction : float, default=0.8
+        Fraction of cells sampled per replicate within each cluster.
+
+    Returns
+    -------
+    numpy.ndarray
+        Stability matrix with shape ``(replicates, n_clusters)``.
+    """
     stability = np.zeros((replicates, len(adata.obs[clust_key].cat.categories)))
     prev_index = None
     for r in tqdm(range(replicates)):
@@ -82,6 +145,23 @@ def calculate_stability(
 
 
 def evaluate_clustering(adata, stability, stability_cutoff=0.6):
+    """
+    Summarize stable clusters from a stability matrix.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object containing cluster labels in ``adata.obs.leiden``.
+    stability : numpy.ndarray
+        Stability matrix returned by ``calculate_stability``.
+    stability_cutoff : float, default=0.6
+        Mean stability threshold for calling a cluster stable.
+
+    Returns
+    -------
+    tuple
+        ``(stable_clusters, cells_in_stable)`` with a boolean mask and cell count.
+    """
     clusters, freq = np.unique(adata.obs.leiden.astype(int), return_counts=True)
     stable_clusters = np.mean(stability, axis=0) > stability_cutoff
     cells_in_stable = np.sum(freq[stable_clusters])

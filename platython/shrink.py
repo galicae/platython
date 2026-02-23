@@ -3,6 +3,7 @@ import pandas as pd
 
 
 def find_connected_components(contig_sorted):
+    """Assign component IDs to overlapping genomic intervals on a sorted contig."""
     test = np.array(contig_sorted[["start", "end"]])
     overlaps = np.ones(len(test)) * -1
     ov_to = -1
@@ -20,6 +21,7 @@ def find_connected_components(contig_sorted):
 
 
 def representative(x):
+    """Choose a representative gene label for a component from member gene indices."""
     gene_values = np.unique(x)
     if len(gene_values) == 1 and gene_values[0] != -1:
         return gene_values[0]
@@ -32,6 +34,7 @@ def representative(x):
 
 
 def summarize_contig(contig_sorted):
+    """Summarize component bounds, member Trinity IDs, and dominant gene labels."""
     comp_start = contig_sorted.groupby("component")["start"].min()
     comp_end = contig_sorted.groupby("component")["end"].max()
     dominant_gene = contig_sorted.groupby("component")["gene_index"].agg(
@@ -45,6 +48,7 @@ def summarize_contig(contig_sorted):
 
 
 def connectivity(summary, proximity_cutoff=300):
+    """Mark neighboring components for merging when separated by less than a cutoff."""
     merge_component = (np.arange(summary.shape[0]) + 1) * -1
 
     mc = 0
@@ -77,6 +81,7 @@ def connectivity(summary, proximity_cutoff=300):
 
 
 def translate_to_gene(comp_summary, contig):
+    """Translate dominant component labels into final collapsed gene names."""
     gene_names = ["xxxxxxxxxxx"] * comp_summary.shape[0]
     for i, v in enumerate(comp_summary.dominant.values):
         gene = v
@@ -91,6 +96,7 @@ def translate_to_gene(comp_summary, contig):
 
 
 def unpack_summary(summary, contig):
+    """Expand merged-component summary into Trinity-to-gene mapping rows."""
     summary.dominant = summary.dominant.astype(str)
     comp_groups = summary.groupby("merge")["dominant"].unique().str.join(",")
     comp_k1ms = summary.groupby("merge")["trinity"].unique().str.join(",")

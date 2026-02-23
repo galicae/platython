@@ -4,7 +4,20 @@ from scipy.sparse import issparse
 
 def pyScTransform(adata, output_file=None):
     """
-    Function to call scTransform from Python (ad2seurat.py from https://github.com/normjam/benchmark)
+    Run Seurat's ``SCTransform`` from Python via ``rpy2`` and store normalized values. Inspired by
+    ad2seurat.py (https://github.com/normjam/benchmark).
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object to normalize.
+    output_file : str, optional
+        Output path to write the modified AnnData object.
+
+    Returns
+    -------
+    None
+        Stores normalized values in ``adata.layers['normalized']`` and optionally writes to disk.
     """
     import rpy2.robjects as ro
     import anndata2ri
@@ -42,7 +55,17 @@ def pyScTransform(adata, output_file=None):
 
 def size_factors(adata):
     """
-    Function to calculate size factors via `scran`.
+    Estimate cell-specific size factors using ``scran``.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with count data.
+
+    Returns
+    -------
+    numpy.ndarray
+        Per-cell size factors returned by ``scran::sizeFactors``.
     """
     import rpy2.robjects as ro
     import anndata2ri
@@ -76,12 +99,13 @@ def PFlogPF(adata):
 
     Parameters
     ----------
-    adata : AnnData object
-        the AnnData object to be normalized
+    adata : anndata.AnnData
+        AnnData object to normalize.
 
     Returns
     -------
     None
+        Updates ``adata.X``, stores intermediate layers, and assigns ``adata.raw``.
     """
     adata.layers["counts"] = adata.X.copy()
 

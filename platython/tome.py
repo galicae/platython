@@ -15,6 +15,39 @@ def pseudo_ancestors(
     batches=["early", "late"],
     verbose=True,
 ):
+    """
+    Estimate late-to-early cluster ancestry probabilities via bootstrap nearest neighbors. Inspired
+    by the TOME paper (https://www.nature.com/articles/s41588-022-01018-x)
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        Combined AnnData object containing both early and late cells.
+    dist : numpy.ndarray
+        Pairwise distance matrix over cells in ``adata``.
+    early_clusters : array-like
+        Cluster labels for early-batch cells.
+    late_clusters : array-like
+        Cluster labels for late-batch cells.
+    subsample_frac : float, default=0.8
+        Fraction of cells sampled per bootstrap replicate.
+    bootstrap_reps : int, default=500
+        Number of bootstrap replicates.
+    nearest_neighbors : int, default=5
+        Number of nearest early neighbors considered per late cell.
+    batch : str, default="batch"
+        Observation key in ``adata.obs`` containing batch labels.
+    batches : list of str, default=["early", "late"]
+        Labels identifying early and late batches, respectively.
+    verbose : bool, default=True
+        If ``True``, displays a progress bar.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Median bootstrap transition probabilities from late clusters (rows) to early clusters
+        (columns).
+    """
     # count the clusters in the early and late object and define the result array
     no_early_clusters = len(np.unique(early_clusters))
     order_of = {n: i for i, n in enumerate(np.unique(early_clusters))}

@@ -17,6 +17,11 @@ def timestamp(detail=2, text=""):
         The level of detail. 1 for date, 2 for date and time.
     text : str (default: "")
         Extra text to print on the right of the date.
+
+    Returns
+    -------
+    None
+        Prints the timestamp to stdout.
     """
     now = datetime.datetime.now()
     if detail == 1:
@@ -31,6 +36,23 @@ def timestamp(detail=2, text=""):
 
 
 def map_array_to_color(x, palette, xmax=None):
+    """
+    Map numeric values to colors using a matplotlib-compatible palette callable.
+
+    Parameters
+    ----------
+    x : array-like
+        Numeric values to map.
+    palette : callable
+        Callable that maps values in ``[0, 1]`` to RGBA colors.
+    xmax : float, optional
+        Maximum value used for scaling. If ``None``, uses ``np.max(x)``.
+
+    Returns
+    -------
+    numpy.ndarray
+        RGBA colors returned by ``palette``.
+    """
     if xmax is None:
         xmax = np.max(x)
     color = palette(x / xmax)
@@ -38,6 +60,25 @@ def map_array_to_color(x, palette, xmax=None):
 
 
 def map_to_colormap(x, cmap="magma_r", vmin=0, vmax=None):
+    """
+    Convert values to RGBA colors using a named matplotlib colormap.
+
+    Parameters
+    ----------
+    x : array-like
+        Numeric values to map.
+    cmap : str, default="magma_r"
+        Name of a matplotlib colormap.
+    vmin : float, default=0
+        Lower bound for normalization.
+    vmax : float, optional
+        Upper bound for normalization. If ``None``, uses ``np.max(x)``.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of RGBA colors.
+    """
     if vmax is None:
         vmax = np.max(x)
     norm = mpl.colors.Normalize(vmin=vmin, vmax=vmax)
@@ -48,6 +89,27 @@ def map_to_colormap(x, cmap="magma_r", vmin=0, vmax=None):
 def get_connections_from_phylome(
     orthologs, query_genes, target_adata, target_genes=None, show_all=False
 ):
+    """
+    Build query-target gene connection pairs from a phylome ortholog table.
+
+    Parameters
+    ----------
+    orthologs : pandas.DataFrame
+        Orthology table indexed by query genes with a column ``"orthologs"``.
+    query_genes : array-like
+        Query gene identifiers.
+    target_adata : anndata.AnnData
+        Target object used to filter orthologs to genes present in ``target_adata.var.index``.
+    target_genes : array-like, optional
+        Optional target genes to include as unconnected pairs when absent.
+    show_all : bool, default=False
+        If ``True``, include all query genes by forcing unconnected entries.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of paired query/target gene identifiers.
+    """
     if show_all:
         # this is a hack but kinda elegant?
         target_genes = []
@@ -71,11 +133,43 @@ def get_connections_from_phylome(
 
 
 def unique_genes(connections):
+    """
+    Return unique non-null genes present in a connection array.
+
+    Parameters
+    ----------
+    connections : numpy.ndarray
+        Array containing gene connection pairs.
+
+    Returns
+    -------
+    numpy.ndarray
+        Unique gene identifiers excluding ``None`` values.
+    """
     real = connections != np.array(None)
     return np.unique(connections[real])
 
 
 def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):
+    """
+    Parse a phylome export and return species-specific query-to-target orthologs.
+
+    Parameters
+    ----------
+    phylome_loc : str
+        Path to a phylome table export.
+    species : str
+        Target species name to keep.
+    query_prefix : str
+        Prefix used for query gene identifiers.
+    target_prefix : str
+        Prefix used for target gene identifiers.
+
+    Returns
+    -------
+    pandas.DataFrame
+        DataFrame indexed by query gene IDs with one column ``"orthologs"``.
+    """
     phylome = pd.read_csv(phylome_loc, skiprows=13, sep="\t", header=None).drop(
         columns=[12]
     )
@@ -113,6 +207,25 @@ def get_species_orthologs(phylome_loc, species, query_prefix, target_prefix):
 
 
 def highlight_cluster(clusters, cluster, bg="black", hl="red"):
+    """
+    Create color labels with one selected cluster highlighted.
+
+    Parameters
+    ----------
+    clusters : array-like
+        Cluster labels.
+    cluster : str
+        Cluster to highlight.
+    bg : str, default="black"
+        Background color for non-highlighted clusters.
+    hl : str, default="red"
+        Highlight color for the selected cluster.
+
+    Returns
+    -------
+    list
+        List of colors aligned to ``clusters``.
+    """
     clust_col = [bg] * len(clusters)
     if cluster is None or cluster == "":
         print("Invalid cluster name; returning background color.")
@@ -127,6 +240,26 @@ def highlight_cluster(clusters, cluster, bg="black", hl="red"):
 
 # from ScanPy
 def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
+    """
+    Create and validate a matplotlib normalization object for color scaling; adapted from ScanPy's
+    internal function.
+
+    Parameters
+    ----------
+    vmin : float, optional
+        Lower bound for normalization.
+    vmax : float, optional
+        Upper bound for normalization.
+    vcenter : float, optional
+        Center value for diverging normalization.
+    norm : matplotlib.colors.Normalize, optional
+        Existing normalization object. Cannot be combined with ``vmin``, ``vmax``, or ``vcenter``.
+
+    Returns
+    -------
+    matplotlib.colors.Normalize
+        Normalization object for mapping values to colormap range.
+    """
     from matplotlib.colors import Normalize
 
     try:
@@ -148,6 +281,25 @@ def check_colornorm(vmin=None, vmax=None, vcenter=None, norm=None):
 
 
 def pad_string(x, pad_width, padder=" ", side="right"):
+    """
+    Pad a string to a fixed width on the left or right side.
+
+    Parameters
+    ----------
+    x : str
+        Input string.
+    pad_width : int
+        Desired output width.
+    padder : str, default=" "
+        Padding character(s).
+    side : {"right", "left"}, default="right"
+        Side to apply padding.
+
+    Returns
+    -------
+    str
+        Padded string.
+    """
     if len(x) < pad_width:
         to_pad = pad_width - len(x)
         pad = "".join([padder] * to_pad)
@@ -161,6 +313,25 @@ def pad_string(x, pad_width, padder=" ", side="right"):
 
 
 def collapse_unrelated_clusters(adata, cluster, fine, coarse):
+    """
+    Collapse finely annotated clusters in the same coarse group if they are not in the same coarse group as the currently examined cluster.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object with cluster annotations in ``.obs``.
+    cluster : str
+        Fine-level cluster used to identify the dominant coarse group.
+    fine : str
+        Column in ``adata.obs`` containing fine labels.
+    coarse : str
+        Column in ``adata.obs`` containing coarse labels.
+
+    Returns
+    -------
+    None
+        Writes collapsed labels to ``adata.obs[fine + '_collapsed']``.
+    """
     cluster_members = adata.obs[fine] == cluster
     major_cluster_category = adata.obs[coarse][cluster_members].value_counts().index[0]
 
@@ -173,6 +344,25 @@ def collapse_unrelated_clusters(adata, cluster, fine, coarse):
 
 
 def get_orthologs(genes, orthology, target, celltype_to):
+    """
+    Infer ortholog and paralog connections for a query gene list, given an orthology table.
+
+    Parameters
+    ----------
+    genes : array-like
+        Query gene identifiers.
+    orthology : pandas.DataFrame
+        Orthology matrix with query genes in rows and target genes in columns (see ``get_species_orthologs``).
+    target : anndata.AnnData
+        Target AnnData object used to filter candidate genes.
+    celltype_to : str
+        Target cell type used to rank paralogs by differential-expression score.
+
+    Returns
+    -------
+    numpy.ndarray
+        Array of homologous gene connections, including unconnected query genes at the end, if any.
+    """
     genes_in_table = np.intersect1d(genes, orthology.index)
 
     to_include = np.sum(orthology.loc[genes_in_table] == 2, axis=0) > 0
@@ -221,10 +411,8 @@ def get_orthologs_overlap(genes1, genes2, query, target, orthology):
 
     Returns
     -------
-    connections : pandas.core.frame.DataFrame
-        A DataFrame of homologous gene pairs and their degree of conservation. The array has
-        three columns: 'query', 'target', and 'degree', where 'query' and 'target' are the gene
-        names, and 'degree' is the degree of conservation, which can be either 1 or 2.
+    numpy.ndarray
+        Array of homologous gene pairs and their conservation degree ("1" or "2").
     """
     genes1_in_data = np.intersect1d(genes1, query.var.index)
     genes2_in_data = np.intersect1d(genes2, target.var.index)
@@ -253,6 +441,30 @@ def cell_cycle_score(
     gene_name="emapper_name",
     gene_id="gene_ids",
 ):
+    """
+    Score cell-cycle phase using marker genes recovered from annotation fields. This is a list that
+    is very specific to humans; please adapt the regular expressions to your species of interest.
+
+    Parameters
+    ----------
+    adata : anndata.AnnData
+        AnnData object to annotate.
+    g2m_names : str, optional
+        Regular-expression pattern used to find G2/M marker genes.
+    s_names : str, optional
+        Regular-expression pattern used to find S-phase marker genes.
+    desc : str, default="description"
+        Column in ``adata.var`` containing gene descriptions.
+    gene_name : str, default="emapper_name"
+        Column in ``adata.var`` used for marker matching.
+    gene_id : str, default="gene_ids"
+        Column in ``adata.var`` containing gene IDs passed to Scanpy scoring.
+
+    Returns
+    -------
+    None
+        Adds Scanpy cell-cycle scores to ``adata.obs``.
+    """
     adata.var[desc].fillna("-", inplace=True)
     adata.var[gene_name].fillna("-", inplace=True)
     g2m = adata.var[adata.var[gene_name].str.contains(g2m_names, case=False)][
