@@ -175,10 +175,10 @@ def collapse_unrelated_clusters(adata, cluster, fine, coarse):
 def get_orthologs(genes, orthology, target, celltype_to):
     genes_in_table = np.intersect1d(genes, orthology.index)
 
-    to_include = np.sum(orthology.loc[genes_in_table]) == 2
+    to_include = np.sum(orthology.loc[genes_in_table] == 2, axis=0) > 0
     orthologs = np.intersect1d(orthology.columns[to_include], target.var.index)
 
-    to_include = np.sum(orthology.loc[genes_in_table]) == 1
+    to_include = np.sum(orthology.loc[genes_in_table] == 1, axis=0) > 0
     paralogs = np.intersect1d(orthology.columns[to_include], target.var.index)
 
     scores = pd.DataFrame(target.uns["rank_genes_groups"]["scores"])[celltype_to]
